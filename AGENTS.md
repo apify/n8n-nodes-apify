@@ -38,6 +38,21 @@ dependency PRs with a matching cooldown.
 For trigger work on self-hosted n8n, export a public `WEBHOOK_URL` before `npm run dev` — n8n
 otherwise mints `localhost` URLs Apify can't reach.
 
+`apix.yaml` lets the `n8n` template in apify/apify-dev-sandbox run a branch in a cloud sandbox
+whose shared link anyone can open, such as a PM or a tester. Create one with the `apix-cloud`
+skill (`Apify_Dev_Sandbox` tools): template `n8n`, `repos=apify/n8n-nodes-apify:<branch>`,
+`shared=true`, then hand over its `shared_url`; the template's
+[README](https://github.com/apify/apify-dev-sandbox/blob/develop/coder/templates/n8n/README.md)
+covers the rest. The branch must contain `apix.yaml`. A fresh n8n makes its first visitor the
+owner, so whoever asked opens the link before sharing it, and testers add their own Apify token.
+Setup builds the node with `.nvmrc`'s Node but installs and runs n8n on **Node 24**: n8n's
+native dependencies download prebuilt binaries there, while on 26
+`@confluentinc/kafka-javascript` compiles from source for minutes. Keep the service's stdin on
+`/dev/null` (n8n reads the terminal, and a background process that does is stopped) and n8n.io
+calls off (not on the sandbox's egress allowlist). The template sets `N8N_EDITOR_BASE_URL`,
+`WEBHOOK_URL` and `N8N_PUSH_BACKEND=sse`. Check both `nvm` lines there when the Node versions
+change.
+
 ## Architecture
 
 ### Request layer — `nodes/Apify/resources/genericFunctions.ts`
@@ -119,7 +134,10 @@ like any other; `resources/serverActor.ts` holds what other Server Actor code sh
 (`decodeResponseBody`, `getErrorFromBody`, `parseJsonParameter`, `isTimeoutError`,
 `toDescriptionText`) live in `genericFunctions.ts` for any operation. A Server Actor is
 `actorStandby.isEnabled` plus a `standbyUrl` on `APIFY_ACTOR_HOST_SUFFIX` (the token never goes
-elsewhere, and a path like `//other.host` can't move it). The request is `endpointMethod`,
+elsewhere, and a path like `//other.host` can't move it). The `endpoint` select lists the default
+build's OpenAPI (`webServerSchema`, read by the pure helpers in `resources/serverActorOpenApi.ts`)
+and fills the `endpointParameters` resource mapper; `execute.ts` re-checks a saved endpoint is
+still in that OpenAPI. Only `Custom Path` (`CUSTOM_ENDPOINT`) uses `endpointMethod`,
 `endpointPath` and JSON `endpointQuery`/`endpointBody`; don't reuse `customBody`, which is Run
 actor's Input JSON.
 
