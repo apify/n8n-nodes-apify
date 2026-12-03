@@ -2033,7 +2033,7 @@ describe('Apify Node', () => {
 			const error = await catchError(executeWorkflow({ credentialsHelper, workflow }));
 
 			expect(error.message).toBe(
-				'Apify no longer accepts this OAuth2 connection. Open your Apify OAuth2 credential in n8n and reconnect it.',
+				'Apify no longer accepts this connection. Open your Apify credential in n8n and reconnect it.',
 			);
 			expect(error.description).toBe(`Apify API response: ${API_MESSAGE}`);
 			expect(scope.isDone()).toBe(true);

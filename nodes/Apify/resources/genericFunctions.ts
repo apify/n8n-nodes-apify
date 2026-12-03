@@ -229,7 +229,7 @@ export function withAuthErrorMessage(node: INode, error: any, authenticationMeth
 	// containing an error code. `message` still names the Console page, since `continueOnFail`
 	// output and some tool outputs show only the message.
 	wrapped.message = isOAuth
-		? 'Apify no longer accepts this OAuth2 connection. Open your Apify OAuth2 credential in n8n and reconnect it.'
+		? 'Apify no longer accepts this connection. Open your Apify credential in n8n and reconnect it.'
 		: 'Your Apify API token is invalid or was revoked. Create a new token in Apify Console > Settings > API & Integrations, then update your Apify credential in n8n.';
 	wrapped.messages = [wrapped.message];
 
