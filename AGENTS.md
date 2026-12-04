@@ -53,14 +53,6 @@ calls off (not on the sandbox's egress allowlist). The template sets `N8N_EDITOR
 `WEBHOOK_URL` and `N8N_PUSH_BACKEND=sse`. Check both `nvm` lines there when the Node versions
 change.
 
-n8n's Assistant needs a code sandbox, so `n8n` requires the `code-sandbox` service: n8n's own
-sandbox stack in `apix/code-sandbox.yml` (API on `127.0.0.1:3200`, privileged Docker-in-Docker
-runner, secrets in `~/n8n-code-sandbox/.env` made by setup), preset in n8n through the
-`N8N_*SANDBOX*` variables. Its images come from Docker Hub because `ghcr.io` isn't on the
-egress allowlist; keep their tag at `SANDBOX_VERSION` in n8n's `docker/get-n8n.sh`. The owner
-still adds the model under Settings → Assistant. That setting is instance-wide, so its key
-pays for every tester's chats. Use Anthropic: `api.openai.com` and Gemini are blocked.
-
 ## Architecture
 
 ### Request layer — `nodes/Apify/resources/genericFunctions.ts`
