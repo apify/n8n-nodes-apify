@@ -3,6 +3,7 @@ import {
 	IExecuteFunctions,
 	ILoadOptionsFunctions,
 	INodePropertyOptions,
+	NodeHelpers,
 	ResourceMapperFields,
 } from 'n8n-workflow';
 import { Apify } from '../Apify.node';
@@ -189,6 +190,39 @@ describe('Server Actors (Send Server Actor request)', () => {
 			const [endpoint] = propertiesNamed('endpoint');
 			expect(endpoint.typeOptions?.loadOptionsMethod).toBe('listServerActorEndpoints');
 			expect(endpoint.typeOptions?.loadOptionsDependsOn).toEqual(['actorId.value']);
+		});
+
+		it('should let the editor clear the endpoint when the Actor changes', () => {
+			// When a field changes, n8n's editor drops another field's value if that field's
+			// displayOptions name the changed one, the value isn't in its static options, and the field
+			// is displayed. It checks the last part against the non-default parameters only, so this
+			// replays that check.
+			const [endpoint] = propertiesNamed('endpoint');
+			expect(endpoint.options).toEqual([]);
+			expect(endpoint.displayOptions?.hide?.actorId).toEqual(['']);
+			for (const typeVersion of [1, 2]) {
+				const node = {
+					typeVersion,
+					parameters: {
+						resource: 'Actors', // the default Resource, so it isn't among them
+						operation: 'Send Server Actor request',
+						actorId: { __rl: true, mode: 'list', value: 'apify/another-actor' },
+						endpoint: 'GET /v1/video',
+					},
+				};
+				const { properties } = apifyNode.description;
+				const nonDefault = NodeHelpers.getNodeParameters(
+					properties,
+					node.parameters,
+					false,
+					false,
+					node,
+					apifyNode.description,
+				)!;
+				expect(NodeHelpers.displayParameter(nonDefault, endpoint, node, apifyNode.description)).toBe(
+					true,
+				);
+			}
 		});
 
 		it('should show method and path only for Custom Path', () => {
