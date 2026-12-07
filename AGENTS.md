@@ -60,9 +60,10 @@ change.
 Everything funnels through `apiRequest`, which reads the node's `authentication` parameter,
 resolves credentials, stamps the `x-apify-integration-*` headers, forces `json: true`, and
 applies `DEFAULT_REQUEST_TIMEOUT_MS` (60s, overridable per call). Retry policy is load-bearing:
-429/5xx retry with exponential backoff, and status-less network errors (socket timeout, reset,
-DNS) retry **only when `method === 'GET'`** — never widen that to POST, or a retried run-start
-creates duplicate Actor runs.
+429 retries with exponential backoff for every method (Apify's API docs ask clients to),
+while 5xx and status-less network errors (socket timeout, reset, DNS) retry **only when
+`method === 'GET'`** — never widen that to POST, or a retried run-start creates duplicate Actor
+runs.
 
 `apiRequest` also rewrites the `full-permission-actor-not-approved` error into an actionable
 message. The approval URL is validated and goes only in `description` — n8n rewrites any
