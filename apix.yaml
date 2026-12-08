@@ -18,15 +18,37 @@ setup:
   # there, while on Node 26 kafka compiles librdkafka from source for many minutes.
   # n8n only loads the node's built JavaScript, so the two Node versions don't clash.
   - (nvm install 24 >/dev/null && mkdir -p ~/n8n-app && cd ~/n8n-app && { [ -f package.json ] || npm init -y >/dev/null; } && { [ -x node_modules/.bin/n8n ] || npm install --no-audit --no-fund n8n@latest; })
+  # Secrets shared by n8n and its code sandbox (apix/code-sandbox.yml), made once per
+  # sandbox and kept outside the repo. Each pair of names must hold the same value.
+  - |
+    [ -f ~/n8n-code-sandbox/.env ] || (
+      mkdir -p ~/n8n-code-sandbox && umask 077
+      t=$(openssl rand -hex 24) && r=$(openssl rand -hex 24)
+      printf '%s\n' "SANDBOX_API_KEYS=$(openssl rand -hex 24)" \
+        "SANDBOX_API_RUNNER_REGISTRATION_TOKEN=$t" "SANDBOX_RUNNER_REGISTRATION_TOKEN=$t" \
+        "SANDBOX_API_RUNNER_API_KEY=$r" "SANDBOX_RUNNER_API_KEYS=$r" > ~/n8n-code-sandbox/.env
+    )
+  - docker compose -f apix/code-sandbox.yml pull --quiet
 
 services:
+  code-sandbox:
+    description: The code sandbox n8n's Assistant runs code in (apix/code-sandbox.yml) — an API on 127.0.0.1:3200 and a privileged Docker-in-Docker runner. Starts with n8n, which requires it.
+    command: exec docker compose -f apix/code-sandbox.yml up --no-color
+    stop: docker compose -f apix/code-sandbox.yml down
+    ready_when: runner registered
+    ready_timeout_seconds: 300
+
   n8n:
     description: n8n on :5678 with this repo's node loaded from dist/. Needs `apix setup n8n-nodes-apify` first; stop and start it after a rebuild.
     # n8n.io is not on the sandbox's egress allowlist, so its telemetry, templates and
     # update checks are off. No stdin: n8n reads the terminal for its "press o" prompt,
     # and a background process that does is stopped by the kernel (SIGTTIN).
     # N8N_EDITOR_BASE_URL, WEBHOOK_URL and N8N_PUSH_BACKEND come from the template's
-    # environment. Node 24, the one n8n was installed with (see setup).
+    # environment. Node 24, the one n8n was installed with (see setup). The Assistant's
+    # code sandbox comes preset from the N8N_*SANDBOX* variables, so the owner only adds
+    # a model key under Settings → Assistant. 127.0.0.1, not localhost: the API is
+    # published on IPv4 only.
+    requires: [code-sandbox]
     command: >-
       . "${NVM_DIR:-$HOME/.nvm}/nvm.sh" && nvm use --silent 24 &&
       exec env
@@ -37,6 +59,10 @@ services:
       N8N_TEMPLATES_ENABLED=false
       N8N_PERSONALIZATION_ENABLED=false
       N8N_COMMUNITY_PACKAGES_ENABLED=false
+      N8N_INSTANCE_AI_SANDBOX_ENABLED=true
+      N8N_INSTANCE_AI_SANDBOX_PROVIDER=n8n-sandbox
+      N8N_SANDBOX_SERVICE_URL=http://127.0.0.1:3200
+      N8N_SANDBOX_SERVICE_API_KEY="$(sed -n 's/^SANDBOX_API_KEYS=//p' ~/n8n-code-sandbox/.env)"
       "$HOME/n8n-app/node_modules/.bin/n8n" start </dev/null
     ports: [5678]
     ready_when: Editor is now accessible via
