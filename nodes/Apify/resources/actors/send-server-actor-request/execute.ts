@@ -20,6 +20,7 @@ import {
 } from '../../genericFunctions';
 import {
 	CUSTOM_ENDPOINT,
+	getEndpointNotFoundMessage,
 	getServerActorOpenApi,
 	getServerActorOrigin,
 	MCP_ONLY,
@@ -72,9 +73,11 @@ function toNumber(this: IExecuteFunctions, value: unknown, name: string, i: numb
 	if (!text) return undefined;
 	const number = Number(text);
 	if (!Number.isFinite(number)) {
-		throw new NodeOperationError(this.getNode(), `"${name}" must be a number, got "${value}"`, {
-			itemIndex: i,
-		});
+		throw new NodeOperationError(
+			this.getNode(),
+			`"${name}" must be a number, but it is "${value}".`,
+			{ itemIndex: i },
+		);
 	}
 	return number;
 }
@@ -107,7 +110,7 @@ function getEndpointRequest(
 	const path = endpoint.path.replace(/\{([^}]+)\}/g, (_, name: string) => {
 		const value = pathParams[name];
 		if (value === undefined || value === '') {
-			throw new NodeOperationError(this.getNode(), `Missing value for path parameter "${name}"`, {
+			throw new NodeOperationError(this.getNode(), `Fill in the path parameter "${name}".`, {
 				itemIndex: i,
 			});
 		}
@@ -213,11 +216,9 @@ export async function sendServerActorRequest(
 		const document = await getServerActorOpenApi.call(this, actorId);
 		const operation = getEndpointOperation(document, endpoint.method, endpoint.path);
 		if (!operation) {
-			throw new NodeOperationError(
-				this.getNode(),
-				`The endpoint "${endpointValue}" isn't in this Actor's OpenAPI definition. Choose the endpoint again, or use Custom Path.`,
-				{ itemIndex: i },
-			);
+			throw new NodeOperationError(this.getNode(), getEndpointNotFoundMessage(endpointValue), {
+				itemIndex: i,
+			});
 		}
 		commaSeparated = getNonExplodedQueryParams(operation.parameters);
 		const targets = getEndpointFieldTargets(document, endpoint.method, endpoint.path);

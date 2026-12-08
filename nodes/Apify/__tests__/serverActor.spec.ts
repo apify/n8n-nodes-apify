@@ -219,9 +219,9 @@ describe('Server Actors (Send Server Actor request)', () => {
 					node,
 					apifyNode.description,
 				)!;
-				expect(NodeHelpers.displayParameter(nonDefault, endpoint, node, apifyNode.description)).toBe(
-					true,
-				);
+				expect(
+					NodeHelpers.displayParameter(nonDefault, endpoint, node, apifyNode.description),
+				).toBe(true);
 			}
 		});
 
@@ -730,6 +730,7 @@ describe('Server Actors (Send Server Actor request)', () => {
 			const options = await listEndpoints().call(context());
 
 			expect(options.map((option) => option.value)).toEqual([NO_SERVER_INTERFACE]);
+			expect(options[0].name).toBe('Not a Server Actor');
 			expect(options[0].description).toMatch(/Use the Run operation/);
 			expect(scope.isDone()).toBe(true);
 		});
@@ -761,7 +762,7 @@ describe('Server Actors (Send Server Actor request)', () => {
 
 		it('should ask for an Actor when none is selected, without calling the API', async () => {
 			const options = await listEndpoints().call(context(''));
-			expect(options[0].name).toMatch(/Select an Actor/);
+			expect(options[0].name).toBe('Choose an Actor First');
 		});
 	});
 
@@ -802,7 +803,7 @@ describe('Server Actors (Send Server Actor request)', () => {
 
 			expect(result.fields).toEqual([]);
 			expect(result.emptyFieldsNotice).toMatch(
-				/Could not load the endpoint's fields: .*Build not found/,
+				/Couldn't load the endpoint's fields: .*Build not found/,
 			);
 			expect(scope.isDone()).toBe(true);
 		});
@@ -1042,7 +1043,7 @@ describe('Server Actors (Send Server Actor request)', () => {
 					'Content-Type': 'image/png',
 				});
 
-			await expect(run()).rejects.toThrow(/binary response, which is not supported yet/);
+			await expect(run()).rejects.toThrow(/binary response, which isn't supported yet/);
 		});
 
 		it('should send a documented GET without a body, comma-separating arrays as its OpenAPI says', async () => {
@@ -1129,7 +1130,7 @@ describe('Server Actors (Send Server Actor request)', () => {
 					endpoint: 'GET /items/{itemId}',
 					endpointParameters: { mappingMode: 'defineBelow', value: {} },
 				}),
-			).rejects.toThrow(/Missing value for path parameter "itemId"/);
+			).rejects.toThrow(/Fill in the path parameter "itemId"\./);
 			expect(api.isDone()).toBe(true);
 		});
 
@@ -1201,7 +1202,7 @@ describe('Server Actors (Send Server Actor request)', () => {
 						value: { 'body:url': 'https://example.com', 'body:wait': 'soon' },
 					},
 				}),
-			).rejects.toThrow(/"wait" must be a number, got "soon"/);
+			).rejects.toThrow(/"wait" must be a number, but it is "soon"\./);
 			expect(api.isDone()).toBe(true);
 		});
 

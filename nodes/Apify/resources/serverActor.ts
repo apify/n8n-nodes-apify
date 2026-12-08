@@ -30,9 +30,14 @@ export const SERVER_ACTOR_MESSAGES = {
 		"This Actor is an MCP server. Use n8n's MCP Client Tool node (or MCP Client node) with the Actor's MCP URL instead. Their default timeout is 60 s, so raise it for slow tools.",
 	noEndpoint: 'Choose an endpoint.',
 	timeout: `The Actor didn't answer in time (Apify waits up to 300 s). ${CHARGED}`,
-	binary: `The Actor returned a binary response, which is not supported yet. ${CHARGED}`,
+	binary: `The Actor returned a binary response, which isn't supported yet. ${CHARGED}`,
 	charged: CHARGED,
 };
+
+/** For a saved endpoint that is no longer in the Actor's OpenAPI definition. */
+export function getEndpointNotFoundMessage(endpoint: string): string {
+	return `The endpoint "${endpoint}" isn't in this Actor's OpenAPI definition. Choose the endpoint again, or use Custom Path.`;
+}
 
 // Endpoint values that aren't an endpoint. Custom Path takes a method and path; the rest only
 // carry a message, and executing with one of them fails with it.
@@ -118,7 +123,7 @@ export async function listServerActorEndpoints(
 	if (!actorId) {
 		return [
 			{
-				name: 'Select an Actor First',
+				name: 'Choose an Actor First',
 				value: NO_ACTOR_SELECTED,
 				description:
 					'The Actor must be chosen from the list, by URL or by ID, not by an expression',
@@ -129,7 +134,7 @@ export async function listServerActorEndpoints(
 	if (!(await getServerActorOrigin.call(this, actorId))) {
 		return [
 			{
-				name: 'This Actor Has No Server Interface',
+				name: 'Not a Server Actor',
 				value: NO_SERVER_INTERFACE,
 				description: SERVER_ACTOR_MESSAGES.noServerInterface,
 			},
@@ -169,7 +174,7 @@ export async function listServerActorEndpoints(
 			name: 'Custom Path',
 			value: CUSTOM_ENDPOINT,
 			description: endpoints.length
-				? 'Send a request to a path that is not in the list'
+				? "Send a request to a path that isn't in the list"
 				: `This Actor doesn't document its endpoints. Find the method and path in its README: ${readmeUrl(actorId)}`,
 		},
 	];
@@ -192,7 +197,7 @@ export async function getServerActorEndpointFields(
 		// n8n's editor drops errors thrown here, so show the reason as a notice. It's rendered as HTML.
 		return {
 			fields: [],
-			emptyFieldsNotice: `Could not load the endpoint's fields: ${escapeHtml(getErrorReason(error))}`,
+			emptyFieldsNotice: `Couldn't load the endpoint's fields: ${escapeHtml(getErrorReason(error))}`,
 		};
 	}
 
@@ -200,8 +205,10 @@ export async function getServerActorEndpointFields(
 	if (!fields) {
 		return {
 			fields: [],
-			emptyFieldsNotice:
-				"This endpoint isn't in the Actor's OpenAPI definition. Choose another endpoint or use Custom Path.",
+			// Rendered as HTML.
+			emptyFieldsNotice: getEndpointNotFoundMessage(
+				escapeHtml(`${endpoint.method} ${endpoint.path}`),
+			),
 		};
 	}
 	if (fields.length === 0) {
