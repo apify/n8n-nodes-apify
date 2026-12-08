@@ -30,7 +30,14 @@ export const properties: INodeProperties[] = [
 			loadOptionsMethod: 'listServerActorEndpoints',
 			loadOptionsDependsOn: ['actorId.value'],
 		},
-		displayOptions: { show },
+		// Clears the endpoint when the Actor changes, so the previous Actor's endpoint isn't left
+		// selected. When a field named in `displayOptions` changes, n8n's editor drops a value that
+		// isn't in the static `options`, and these are always empty: the editor lists the loaded
+		// ones instead, and n8n's run-time check skips fields with a `loadOptionsMethod`. The editor
+		// does that only for a displayed field, judged without parameters left at their default, so
+		// `show` leaves out `resource`: 'Actors' is its default. The operation alone is enough.
+		options: [],
+		displayOptions: { show: { operation: show.operation }, hide: { actorId: [''] } },
 	},
 	{
 		displayName: 'Method',
