@@ -1,6 +1,6 @@
 import { INodeProperties, ILoadOptionsFunctions, INodeListSearchResult } from 'n8n-workflow';
-import { apiRequestAllItems } from './genericFunctions';
-import { APIFY_CONSOLE_URL } from '../helpers/consts';
+import { APIFY_CONSOLE_URL, SERVER_ACTOR_STORE_CATEGORIES } from '../helpers/consts';
+import { apiRequest, apiRequestAllItems } from './genericFunctions';
 
 const resourceLocatorProperty: INodeProperties = {
 	displayName: 'Actor',
@@ -94,11 +94,36 @@ function createActorSourceProperty(displayOptions: any): INodeProperties {
 	};
 }
 
+/**
+ * The Actor locator for Send Server Actor request: the same URL and ID modes, but the list
+ * holds only Server Actors, so there is no Actor source select next to it.
+ */
+export function serverActorLocatorProperty(
+	displayOptions: INodeProperties['displayOptions'],
+): INodeProperties {
+	return {
+		...resourceLocatorProperty,
+		description: 'The Server Actor to send the request to',
+		required: true,
+		modes: resourceLocatorProperty.modes!.map((mode) =>
+			mode.name === 'list'
+				? {
+						...mode,
+						placeholder: 'Choose a Server Actor...',
+						typeOptions: { ...mode.typeOptions, searchListMethod: 'listServerActors' },
+					}
+				: mode,
+		),
+		displayOptions,
+	};
+}
+
 export function overrideActorProperties(properties: INodeProperties[]): INodeProperties[] {
 	const result: INodeProperties[] = [];
 
 	for (const property of properties) {
-		if (property.name === 'actorId') {
+		// Operations that bring their own locator (e.g. Server Actors) keep it.
+		if (property.name === 'actorId' && property.type !== 'resourceLocator') {
 			result.push(createActorSourceProperty(property.displayOptions));
 			result.push(mapProperty(property));
 		} else {
@@ -109,24 +134,24 @@ export function overrideActorProperties(properties: INodeProperties[]): INodePro
 	return result;
 }
 
+const mapToN8nSelectOption = (actor: any) => {
+	const optionName = actor.title
+		? `${actor.title} (${actor.username}/${actor.name})`
+		: `${actor.username}/${actor.name}`;
+
+	return {
+		name: optionName,
+		value: actor.id,
+		url: `${APIFY_CONSOLE_URL}/actors/${actor.id}/input`,
+		description: actor.description || actor.name,
+	};
+};
+
 export async function listActors(
 	this: ILoadOptionsFunctions,
 	searchTerm?: string,
 ): Promise<INodeListSearchResult> {
 	const actorSource = this.getNodeParameter('actorSource', 'recentlyUsed') as string;
-
-	const mapToN8nSelectOption = (actor: any) => {
-		const optionName = actor.title
-			? `${actor.title} (${actor.username}/${actor.name})`
-			: `${actor.username}/${actor.name}`;
-
-		return {
-			name: optionName,
-			value: actor.id,
-			url: `${APIFY_CONSOLE_URL}/actors/${actor.id}/input`,
-			description: actor.description || actor.name,
-		};
-	};
 
 	const {
 		data: { items: recentActors },
@@ -172,4 +197,24 @@ export async function listActors(
 	return {
 		results: storeActors.map(mapToN8nSelectOption),
 	};
+}
+
+/** Server Actors from Apify Store for the Send Server Actor request picker. */
+export async function listServerActors(
+	this: ILoadOptionsFunctions,
+	searchTerm?: string,
+): Promise<INodeListSearchResult> {
+	const response = await apiRequest.call(this, {
+		method: 'GET',
+		uri: '/v2/store',
+		qs: {
+			category: SERVER_ACTOR_STORE_CATEGORIES,
+			// Full Store items are ~5 KB each, and the Store backend caps keyword search at 100 anyway.
+			limit: 100,
+			offset: 0,
+			...(searchTerm ? { search: searchTerm } : {}),
+		},
+	});
+	const items: any[] = Array.isArray(response?.data?.items) ? response.data.items : [];
+	return { results: items.map(mapToN8nSelectOption) };
 }

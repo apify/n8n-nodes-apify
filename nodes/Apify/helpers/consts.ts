@@ -11,6 +11,9 @@ export const WEB_FETCH_STANDBY_URL = 'https://web-fetch.apify.actor/';
 // they're only sent to hosts that end with it.
 export const APIFY_ACTOR_HOST_SUFFIX = '.apify.actor';
 export const HTTP_METHODS: IHttpRequestMethods[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
+// Store categories of Server Actors, one per tenancy, for the Send Server Actor request picker.
+// `GET /v2/store?category=` returns Actors in either one and answers 400 for an unknown category.
+export const SERVER_ACTOR_STORE_CATEGORIES = 'SINGLE_TENANT_SERVER,MULTI_TENANT_SERVER';
 export const TERMINAL_RUN_STATUSES = ['SUCCEEDED', 'FAILED', 'TIMED-OUT', 'ABORTED'];
 export const WAIT_FOR_FINISH_POLL_INTERVAL = 1000;
 // Per-request HTTP timeout (ms). Prevents a stalled socket from hanging the node indefinitely.

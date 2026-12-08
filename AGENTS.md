@@ -134,7 +134,10 @@ like any other; `resources/serverActor.ts` holds what other Server Actor code sh
 (`decodeResponseBody`, `getErrorFromBody`, `parseJsonParameter`, `isTimeoutError`,
 `toDescriptionText`) live in `genericFunctions.ts` for any operation. A Server Actor is
 `actorStandby.isEnabled` plus a `standbyUrl` on `APIFY_ACTOR_HOST_SUFFIX` (the token never goes
-elsewhere, and a path like `//other.host` can't move it). The request is `endpointMethod`,
+elsewhere, and a path like `//other.host` can't move it). The `endpoint` select lists the default
+build's OpenAPI (`webServerSchema`, read by the pure helpers in `resources/serverActorOpenApi.ts`)
+and fills the `endpointParameters` resource mapper; `execute.ts` re-checks a saved endpoint is
+still in that OpenAPI. Only `Custom Path` (`CUSTOM_ENDPOINT`) uses `endpointMethod`,
 `endpointPath` and JSON `endpointQuery`/`endpointBody`; don't reuse `customBody`, which is Run
 actor's Input JSON.
 
