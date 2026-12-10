@@ -77,7 +77,7 @@ jobs:
           npm version "$VERSION" --no-git-tag-version
 
       - name: Commit version update
-        uses: apify/actions/signed-commit@994a3e5ec79a5575ac4d81365bab7549c9687c32 # v1.9.0
+        uses: apify/actions/signed-commit@62f09e2456d6bfab33891dc37a604c67aeb98298 # v1.10.0
         with:
           message: "chore(release): set version to ${{ env.VERSION }} [skip ci]"
           add: 'package.json package-lock.json'
