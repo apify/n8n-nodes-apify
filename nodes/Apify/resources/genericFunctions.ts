@@ -149,9 +149,9 @@ export async function apiRequest(
 		return await retryWithExponentialBackoff.call(
 			this,
 			send,
-			// Only retry timeouts/network errors for idempotent GET requests. Retrying a
+			// Only retry 5xx and timeouts/network errors for idempotent GET requests. Retrying a
 			// non-idempotent POST (e.g. starting an Actor run) could create duplicate runs.
-			{ retryNetworkErrors: method === 'GET' },
+			{ retryNetworkErrors: method === 'GET', retryServerErrors: method === 'GET' },
 		);
 	} catch (error) {
 		// Give the full-permission-approval error an actionable message + link instead of the
@@ -297,12 +297,15 @@ interface RetryOptions {
 	maxRetries?: number;
 	// Whether to retry network errors that carry no HTTP status code (e.g. socket timeouts).
 	retryNetworkErrors?: boolean;
+	// Whether to retry 5xx responses. 429 is always retried, as Apify's API docs ask.
+	retryServerErrors?: boolean;
 }
 
 /**
  * Wraps a function with exponential backoff.
  * Retries on HTTP 429 / 500+ (in 1s,2s,4s,.. up to maxRetries). When `retryNetworkErrors`
  * is set, errors without an HTTP status code (e.g. socket timeouts) are retried too.
+ * Setting `retryServerErrors` to false limits status retries to 429.
  */
 export async function retryWithExponentialBackoff(
 	this: IHookFunctions | IExecuteFunctions | ILoadOptionsFunctions,
@@ -314,6 +317,7 @@ export async function retryWithExponentialBackoff(
 		exponential = DEFAULT_EXP_BACKOFF_EXPONENTIAL,
 		maxRetries = DEFAULT_EXP_BACKOFF_RETRIES,
 		retryNetworkErrors = false,
+		retryServerErrors = true,
 	} = options;
 
 	let lastError;
@@ -326,7 +330,8 @@ export async function retryWithExponentialBackoff(
 			// A missing/non-numeric status code usually means a network-level error
 			// (timeout, connection reset, DNS) rather than an HTTP response.
 			const isNetworkError = Number.isNaN(status);
-			const shouldRetry = isStatusCodeRetryable(status) || (retryNetworkErrors && isNetworkError);
+			const isStatusRetryable = retryServerErrors ? isStatusCodeRetryable(status) : status === 429;
+			const shouldRetry = isStatusRetryable || (retryNetworkErrors && isNetworkError);
 			if (shouldRetry) {
 				//Generate a new sleep time based from interval * exponential^i function
 				const sleepTimeSecs = interval * Math.pow(exponential, i);
