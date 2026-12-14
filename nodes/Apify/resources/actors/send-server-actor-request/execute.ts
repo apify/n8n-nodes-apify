@@ -77,7 +77,7 @@ function toNumber(this: IExecuteFunctions, value: unknown, name: string, i: numb
 	if (!Number.isFinite(number)) {
 		throw new NodeOperationError(
 			this.getNode(),
-			`"${name}" must be a number, but it is "${value}".`,
+			`"${name}" must be a number, but it's "${value}".`,
 			{ itemIndex: i },
 		);
 	}

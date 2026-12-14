@@ -27,7 +27,7 @@ export const SERVER_ACTOR_MESSAGES = {
 	noServerInterface:
 		'This Actor has no server interface. Use the Run operation to start a run instead.',
 	mcpOnly:
-		"This Actor is an MCP server. Use n8n's MCP Client Tool node (or MCP Client node) with the Actor's MCP URL instead. Their default timeout is 60 s, so raise it for slow tools.",
+		"This Actor is an MCP server. Use n8n's MCP Client Tool node (or MCP Client node) with the Actor's MCP URL instead. For slow tools, raise their 60 s default timeout.",
 	noEndpoint: 'Choose an endpoint.',
 	timeout: `The Actor didn't answer in time (Apify waits up to 300 s). ${CHARGED}`,
 	binary: `The Actor returned a binary response, which isn't supported yet. ${CHARGED}`,
@@ -125,8 +125,7 @@ export async function listServerActorEndpoints(
 			{
 				name: 'Choose an Actor First',
 				value: NO_ACTOR_SELECTED,
-				description:
-					'The Actor must be chosen from the list, by URL or by ID, not by an expression',
+				description: 'Choose the Actor from the list, by URL, or by ID, not with an expression',
 			},
 		];
 	}
