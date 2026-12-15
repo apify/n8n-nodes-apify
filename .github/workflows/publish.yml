@@ -61,6 +61,10 @@ jobs:
       - name: Run tests
         run: npm run test
 
+      # A version that fails this is rejected by n8n's community package review, so don't publish it.
+      - name: Scan like n8n's community package review
+        run: npm run scan
+
       - name: Extract release version
         id: get_version
         env:

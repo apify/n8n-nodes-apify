@@ -1,6 +1,6 @@
 {
-	"node": "@apify/n8n-nodes-apify.Apify",
-	"nodeVersion": "1.0",
+	"node": "@apify/n8n-nodes-apify.apify",
+	"nodeVersion": "2.0",
 	"codexVersion": "1.0",
 	"categories": [
 		"Development",

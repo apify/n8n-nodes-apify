@@ -6,8 +6,8 @@ import {
 	IVersionedNodeType,
 	NodeHelpers,
 } from 'n8n-workflow';
-import { Apify } from '../../Apify.node';
-import { ApifyTrigger } from '../../ApifyTrigger.node';
+import { Apify } from '../../nodes/Apify/Apify.node';
+import { ApifyTrigger } from '../../nodes/Apify/ApifyTrigger.node';
 
 export class NodeTypesClass implements INodeTypes {
 	nodeTypes: INodeTypeData = {};

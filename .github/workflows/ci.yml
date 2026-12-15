@@ -39,3 +39,7 @@ jobs:
 
       - name: Run tests
         run: npm run test
+
+      # The lint n8n's community package review runs; needs the build, since it also lints dist/.
+      - name: Scan like n8n's community package review
+        run: npm run scan
