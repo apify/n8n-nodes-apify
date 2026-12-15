@@ -1,6 +1,6 @@
 name: Release & Publish Apify n8n Node
 
-# Started by `release-published.yml`, so that it runs from master and can use the environment that holds the token.
+# Started by `release-published.yml`, so that it runs from master, which the app token policy (.github/app-token-policy.yaml) requires.
 on:
   workflow_dispatch:
     inputs:
@@ -15,8 +15,8 @@ on:
         default: master
 
 permissions:
-  id-token: write
-  contents: write
+  id-token: write # npm trusted publishing and provenance, and get-github-app-token.
+  contents: read
 
 jobs:
   build_and_release:
@@ -42,7 +42,6 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          token: ${{ secrets.APIFY_SERVICE_ACCOUNT_GITHUB_TOKEN }}
           ref: refs/tags/${{ inputs.tag }}
           fetch-depth: 0
 
@@ -76,12 +75,20 @@ jobs:
           echo "Updating package.json to version $VERSION"
           npm version "$VERSION" --no-git-tag-version
 
+      - name: Get Open Source Release Bot token
+        id: app-token
+        uses: apify/actions/get-github-app-token@fdcde7e606040a4668377b94402d43f37acd5b19 # v1.15.0
+        with:
+          app: apify-open-source-release-bot
+          permissions: |
+            contents: write
+
       - name: Commit version update
         uses: apify/actions/signed-commit@62f09e2456d6bfab33891dc37a604c67aeb98298 # v1.10.0
         with:
           message: "chore(release): set version to ${{ env.VERSION }} [skip ci]"
           add: 'package.json package-lock.json'
-          github-token: ${{ secrets.APIFY_SERVICE_ACCOUNT_GITHUB_TOKEN }}
+          github-token: ${{ steps.app-token.outputs.token }}
           branch: ${{ inputs.target-branch }}
 
       - name: Publish to npm
