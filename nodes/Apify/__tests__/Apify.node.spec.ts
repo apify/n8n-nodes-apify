@@ -999,6 +999,70 @@ describe('Apify Node', () => {
 				expect(scope.isDone()).toBe(true);
 			});
 
+			it.each([500, 503])(
+				'should start the run only once when the start request fails with %i',
+				async (status) => {
+					const mockBuild = fixtures.getBuildResult();
+					const runsQuery = { waitForFinish: 0, build: mockBuild.data.buildNumber, memory: 1024 };
+
+					const scope = nock('https://api.apify.com')
+						.get('/v2/acts/nFJndFXA5zjCTuudP')
+						.reply(200, fixtures.getActorResult())
+						.get('/v2/acts/nFJndFXA5zjCTuudP/builds/default')
+						.reply(200, mockBuild)
+						.post('/v2/acts/nFJndFXA5zjCTuudP/runs')
+						.query(runsQuery)
+						.reply(status, { error: { type: 'internal-error', message: 'Server error' } });
+					// The run may already have started, so any second request would start another one.
+					const retry = nock('https://api.apify.com')
+						.post('/v2/acts/nFJndFXA5zjCTuudP/runs')
+						.query(runsQuery)
+						.reply(200, fixtures.runActorResult());
+
+					const runActorWorkflow = require('./workflows/actors/run-actor.workflow.json');
+					try {
+						await expect(
+							executeWorkflow({ credentialsHelper, workflow: runActorWorkflow }),
+						).rejects.toMatchObject({ httpCode: status });
+
+						expect(scope.isDone()).toBe(true);
+						expect(retry.isDone()).toBe(false);
+					} finally {
+						// Drop the unused interceptor so it can't answer a later test's request.
+						nock.cleanAll();
+					}
+				},
+			);
+
+			it('should retry the run start after a 429, as the Apify API docs ask', async () => {
+				const mockRunActor = fixtures.runActorResult();
+				const mockBuild = fixtures.getBuildResult();
+				const runsQuery = { waitForFinish: 0, build: mockBuild.data.buildNumber, memory: 1024 };
+
+				const scope = nock('https://api.apify.com')
+					.get('/v2/acts/nFJndFXA5zjCTuudP')
+					.reply(200, fixtures.getActorResult())
+					.get('/v2/acts/nFJndFXA5zjCTuudP/builds/default')
+					.reply(200, mockBuild)
+					.post('/v2/acts/nFJndFXA5zjCTuudP/runs')
+					.query(runsQuery)
+					.reply(429, { error: { type: 'rate-limit-exceeded', message: 'Rate limit exceeded' } })
+					.post('/v2/acts/nFJndFXA5zjCTuudP/runs')
+					.query(runsQuery)
+					.reply(200, mockRunActor);
+
+				const runActorWorkflow = require('./workflows/actors/run-actor.workflow.json');
+				const { executionData } = await executeWorkflow({
+					credentialsHelper,
+					workflow: runActorWorkflow,
+				});
+
+				const [nodeResult] = getRunTaskDataByNodeName(executionData, 'Run actor');
+				expect(getTaskData(nodeResult)).toEqual(mockRunActor.data);
+
+				expect(scope.isDone()).toBe(true);
+			});
+
 			it('should surface the approval link when running an unapproved full-permission actor', async () => {
 				const mockBuild = fixtures.getBuildResult();
 				const approvalUrl =
