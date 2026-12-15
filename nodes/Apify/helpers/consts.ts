@@ -8,7 +8,7 @@ export const APIFY_INTEGRATIONS_URL = `${APIFY_CONSOLE_URL}/settings/integration
 // Apify's 403 error type when the Actor's default build tag has no build.
 export const MISSING_DEFAULT_BUILD_ERROR_TYPE = 'unknown-build-tag';
 // Standby endpoint of the apify/web-fetch Actor (per the integrations-team contract).
-export const WEB_FETCH_STANDBY_URL = 'https://web-fetch.apify.actor/';
+export const WEB_FETCH_STANDBY_URL = 'https://web-fetch.apify.actor';
 // Every Server Actor's `standbyUrl` is on this domain. Requests carry the connection's token, so
 // they're only sent to hosts that end with it.
 export const APIFY_ACTOR_HOST_SUFFIX = '.apify.actor';

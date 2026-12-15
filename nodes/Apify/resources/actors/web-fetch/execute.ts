@@ -6,6 +6,7 @@ import {
 } from 'n8n-workflow';
 import {
 	apiRequest,
+	getBaseUrls,
 	isAuthError,
 	validateUrl,
 	toNodeApiError,
@@ -53,9 +54,10 @@ export async function webFetch(this: IExecuteFunctions, i: number): Promise<INod
 	}
 
 	try {
+		const { webFetchBaseUrl } = await getBaseUrls.call(this);
 		const response = await apiRequest.call(this, {
 			method: 'POST',
-			uri: consts.WEB_FETCH_STANDBY_URL,
+			uri: `${webFetchBaseUrl}/`,
 			body: {
 				url,
 				formats,
