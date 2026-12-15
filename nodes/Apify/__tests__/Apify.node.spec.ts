@@ -72,6 +72,8 @@ describe('Apify Node', () => {
 		});
 
 		it('should expose maxTotalChargeUsd on every operation that starts a run', () => {
+			// Use-case operations (e.g. Google Maps) are excluded: in gateway mode they set the cap
+			// themselves, see googleMaps.spec.ts.
 			const maxCostProperties = apifyNode.description.properties.filter(
 				(property) => property.name === 'maxTotalChargeUsd',
 			);

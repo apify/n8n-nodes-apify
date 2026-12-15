@@ -4,11 +4,13 @@ import { name as actorRunResourceName } from './actor-runs';
 import { name as actorTaskResourceName } from './actor-tasks';
 import { name as actorResourceName } from './actors';
 import { name as datasetResourceName } from './datasets';
+import { name as googleMapsResourceName } from './google-maps';
 import { name as keyValueStoreResourceName } from './key-value-stores';
 import { actorRunsRouter } from './actor-runs/router';
 import { actorTasksRouter } from './actor-tasks/router';
 import { actorsRouter } from './actors/router';
 import { datasetsRouter } from './datasets/router';
+import { googleMapsRouter } from './google-maps/router';
 import { keyValueStoresRouter } from './key-value-stores/router';
 
 export async function resourceRouter(
@@ -29,6 +31,9 @@ export async function resourceRouter(
 
 		case datasetResourceName:
 			return await datasetsRouter.call(this, i);
+
+		case googleMapsResourceName:
+			return await googleMapsRouter.call(this, i);
 
 		case keyValueStoreResourceName:
 			return await keyValueStoresRouter.call(this, i);
