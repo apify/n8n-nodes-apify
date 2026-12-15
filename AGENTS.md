@@ -38,6 +38,21 @@ dependency PRs with a matching cooldown.
 For trigger work on self-hosted n8n, export a public `WEBHOOK_URL` before `npm run dev` — n8n
 otherwise mints `localhost` URLs Apify can't reach.
 
+`apix.yaml` lets the `n8n` template in apify/apify-dev-sandbox run a branch in a cloud sandbox
+whose shared link anyone can open, such as a PM or a tester. Create one with the `apix-cloud`
+skill (`Apify_Dev_Sandbox` tools): template `n8n`, `repos=apify/n8n-nodes-apify:<branch>`,
+`shared=true`, then hand over its `shared_url`; the template's
+[README](https://github.com/apify/apify-dev-sandbox/blob/develop/coder/templates/n8n/README.md)
+covers the rest. The branch must contain `apix.yaml`. A fresh n8n makes its first visitor the
+owner, so whoever asked opens the link before sharing it, and testers add their own Apify token.
+Setup builds the node with `.nvmrc`'s Node but installs and runs n8n on **Node 24**: n8n's
+native dependencies download prebuilt binaries there, while on 26
+`@confluentinc/kafka-javascript` compiles from source for minutes. Keep the service's stdin on
+`/dev/null` (n8n reads the terminal, and a background process that does is stopped) and n8n.io
+calls off (not on the sandbox's egress allowlist). The template sets `N8N_EDITOR_BASE_URL`,
+`WEBHOOK_URL` and `N8N_PUSH_BACKEND=sse`. Check both `nvm` lines there when the Node versions
+change.
+
 ## Architecture
 
 ### Request layer — `nodes/Apify/resources/genericFunctions.ts`
@@ -106,6 +121,36 @@ fields `getActorInputFields` loads from the input schema of the `build` tag's bu
 `maxTotalChargeUsd` ("Maximum Cost per Run (USD)", `default: null`, `minValue: 0`) is hand-written
 on all four and sent **only when non-null and `> 0`** — `0`/empty deliberately means no limit.
 `Apify.node.spec.ts` asserts every run-starting operation exposes it, so add it to any new one.
+
+### Server Actors — `actors/send-server-actor-request/`, `resources/serverActor.ts`
+
+`Actors → Send Server Actor request` sends one request to the Actor's `standbyUrl` and never
+starts a run. It is a separate operation on purpose: "Run" means an Actor run object across
+Apify's API and docs, so don't fold it back into `Run actor`. Its value
+`'Send Server Actor request'` is stored in workflows, so never rename it; the label is Title Case
+only because n8n's linter requires it. The operation folder holds its fields and the request flow
+like any other; `resources/serverActor.ts` holds what other Server Actor code shares
+(`getServerActorOrigin`, `SERVER_ACTOR_MESSAGES`), and the HTTP helpers it uses
+(`decodeResponseBody`, `getErrorFromBody`, `parseJsonParameter`, `isTimeoutError`,
+`toDescriptionText`) live in `genericFunctions.ts` for any operation. A Server Actor is
+`actorStandby.isEnabled` plus a `standbyUrl` on `APIFY_ACTOR_HOST_SUFFIX` (the token never goes
+elsewhere, and a path like `//other.host` can't move it). The `endpoint` select lists the default
+build's OpenAPI (`webServerSchema`, read by the pure helpers in `resources/serverActorOpenApi.ts`)
+and fills the `endpointParameters` resource mapper; `execute.ts` re-checks a saved endpoint is
+still in that OpenAPI. Only `Custom Path` (`CUSTOM_ENDPOINT`) uses `endpointMethod`,
+`endpointPath` and JSON `endpointQuery`/`endpointBody`; don't reuse `customBody`, which is Run
+actor's Input JSON.
+
+The request uses `disableRetries`, `ignoreHttpStatusErrors`, `encoding: 'arraybuffer'` and
+`SERVER_ACTOR_REQUEST_TIMEOUT_MS` (310 s, above Apify's 300 s so its 504 wins over n8n's
+misleading "server is offline"). It also sets `disableFollowRedirect`: n8n re-sends the token on
+a redirect to any host, so a 3xx comes back as the result. Errors carry the Actor's own message,
+set again after building the `NodeApiError` because n8n rewords any message containing a Node
+error code (`ETIMEDOUT` becomes "Retry on Fail" advice); never add retries or wording that
+suggests Retry On Fail, since every request may be charged. Binary responses throw.
+n8n renders error descriptions as HTML (sanitized, but links and images pass), so Actor-supplied
+text there goes through `toDescriptionText`, which escapes it except in AI tool mode, where the
+description reaches the agent as plain text.
 
 ### Trigger node — `ApifyTrigger.node.ts`
 
@@ -181,18 +226,20 @@ HTTP requests so `nock` can intercept them. Consequences:
 - n8n's node-creator action sidebar (via `useActionsGeneration.ts` → `resourceCategories()`)
   filters operation *properties* by `@version` but maps every *option* unconditionally —
   option-level `displayOptions` (including `'@version'`) is never evaluated there. This is why
-  `Actors` ships two `operation` selects: one with `'@version': [2, 2.1]` (4 options, no scrape)
-  for new nodes, and one with `'@version': [1]` (all 5, incl. the deprecated option) for
+  `Actors` ships two `operation` selects: one with `'@version': [2, 2.1]` (5 options, no scrape)
+  for new nodes, and one with `'@version': [1]` (all 6, incl. the deprecated option) for
   typeVersion-1 workflows. If a future v3 changes the operation list, the `[2, 2.1]` gate on the
   v2 select must be widened to `[2, 2.1, 3]`.
 - Version 2.1 (the default) is a marker only: requests go to the credential's base URLs instead
   of hardcoded hosts, behaviour is identical across versions.
 - Base URLs: `apifyApi` has hidden `baseUrl` / `webFetchBaseUrl` fields (defaults
   `APIFY_API_URL` / `WEB_FETCH_STANDBY_URL` from `helpers/consts.ts`) so n8n can route the node
-  through its gateway; the credential test uses `baseUrl`. `getBaseUrls` in `genericFunctions.ts`
-  resolves them for the node's `authentication` mode — OAuth2 always uses the defaults. Don't
-  hardcode hosts in operations.
+  through its gateway; the credential test uses `baseUrl`, falling back to `APIFY_API_URL` for
+  credentials saved before the field existed. `getBaseUrls` in `genericFunctions.ts` resolves
+  them for the node's `authentication` mode — OAuth2 always uses the defaults. Don't hardcode
+  hosts in operations. Server Actor requests go to the Actor's own absolute `standbyUrl`.
 - Conventional Commits (`feat:`, `fix:`, `chore:`, `ci:`, `docs:`); PRs target `master`.
-- Never bump the version by hand. Publishing a GitHub Release tagged `vX.Y.Z` triggers
-  `publish.yml`: build, test, `npm version`, a signed `chore(release): … [skip ci]` commit, and
+- Never bump the version by hand. Publishing a GitHub Release tagged `vX.Y.Z` makes
+  `release-published.yml` dispatch `publish.yml` on `master` (the tag must be on `master`, or it
+  fails): build, test, `npm version`, a signed `chore(release): … [skip ci]` commit, and
   `npm publish --provenance --access public`.

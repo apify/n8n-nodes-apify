@@ -1,6 +1,7 @@
 /* eslint-disable */
 import {
 	sleep,
+	ApplicationError,
 	NodeApiError,
 	NodeOperationError,
 	type IDataObject,
@@ -10,9 +11,12 @@ import {
 	IHttpRequestOptions,
 	type INode,
 	INodeExecutionData,
+	type FieldType,
+	type ResourceMapperField,
 } from 'n8n-workflow';
 import {
 	APIFY_API_URL,
+	APIFY_INTEGRATIONS_URL,
 	DEFAULT_EXP_BACKOFF_EXPONENTIAL,
 	DEFAULT_EXP_BACKOFF_INTERVAL,
 	DEFAULT_EXP_BACKOFF_RETRIES,
@@ -24,7 +28,11 @@ import {
 	WEB_FETCH_STANDBY_URL,
 } from '../helpers/consts';
 
-type IApiRequestOptions = Omit<IHttpRequestOptions, 'url'> & { uri?: string };
+type IApiRequestOptions = Omit<IHttpRequestOptions, 'url'> & {
+	uri?: string;
+	/** Send the request once: no retries at all, e.g. for Server Actor requests that may be charged. */
+	disableRetries?: boolean;
+};
 
 /** Escape a string for interpolation into HTML markup. */
 export function escapeHtml(value: string): string {
@@ -89,13 +97,34 @@ export function toNodeApiError(node: INode, error: any): Error {
 }
 
 /**
+ * Encode `value` as a single URL path segment. `''`, `.` and `..` are rejected rather than
+ * encoded, because URL parsers resolve dot segments even when percent-encoded.
+ * `~` is left as-is by `encodeURIComponent`, so `username~actor-name` IDs are unchanged.
+ */
+export function toPathSegment(value: unknown): string {
+	const segment = String(value ?? '');
+	if (segment === '' || segment === '.' || segment === '..') {
+		throw new ApplicationError(`Invalid ID or key: "${segment}"`);
+	}
+	return encodeURIComponent(segment);
+}
+
+/**
+ * Tagged template for Apify API paths that encodes every interpolated value as one path
+ * segment, e.g. apiPath`/v2/actor-runs/${runId}/abort`.
+ */
+export function apiPath(strings: TemplateStringsArray, ...values: unknown[]): string {
+	return strings.reduce((path, part, i) => path + toPathSegment(values[i - 1]) + part);
+}
+
+/**
  * Make an API request to Apify
  */
 export async function apiRequest(
 	this: IHookFunctions | IExecuteFunctions | ILoadOptionsFunctions,
 	requestOptions: IApiRequestOptions,
 ): Promise<any> {
-	const { method, qs, uri, ...rest } = requestOptions;
+	const { method, qs, uri, disableRetries, ...rest } = requestOptions;
 
 	const query = qs || {};
 
@@ -137,13 +166,16 @@ export async function apiRequest(
 		const { apiBaseUrl } = await getBaseUrls.call(this);
 		const url = uri?.startsWith('http') ? uri : `${apiBaseUrl}${uri}`;
 
+		const send = () =>
+			this.helpers.httpRequestWithAuthentication.call(this, authenticationMethod, {
+				...options,
+				url,
+			});
+		if (disableRetries) return await send();
+
 		return await retryWithExponentialBackoff.call(
 			this,
-			() =>
-				this.helpers.httpRequestWithAuthentication.call(this, authenticationMethod, {
-					...options,
-					url,
-				}),
+			send,
 			// Only retry timeouts/network errors for idempotent GET requests. Retrying a
 			// non-idempotent POST (e.g. starting an Actor run) could create duplicate runs.
 			{ retryNetworkErrors: method === 'GET' },
@@ -186,6 +218,11 @@ export async function apiRequest(
 			throw toNodeApiError(this.getNode(), error);
 		}
 
+		if (isAuthError(error)) {
+			const authenticationMethod = this.getNodeParameter('authentication', 0) as string;
+			throw withAuthErrorMessage(this.getNode(), error, authenticationMethod);
+		}
+
 		if (!isNodeApiError(error) && error.response && error.response.body) {
 			throw new NodeApiError(this.getNode(), error, {
 				message: error.response.body,
@@ -195,6 +232,47 @@ export async function apiRequest(
 
 		throw toNodeApiError(this.getNode(), error);
 	}
+}
+
+/** Apify's error type for a token that is wrong, deleted or revoked: it can't tell them apart. */
+export const AUTH_ERROR_TYPE = 'user-or-token-not-found';
+
+/** Whether `error` is Apify rejecting the connection's credentials (any 401 from the API). */
+export function isAuthError(error: any): boolean {
+	return String(error?.httpCode ?? error?.response?.status ?? '') === '401';
+}
+
+/**
+ * Replace n8n's generic "Authorization failed - please check your credentials" with how to fix
+ * the credential, keeping Apify's own text in `description`. Mutates the error, so it keeps its
+ * `httpCode` and `context`. The wording covers a typo and a revoked token alike, as the API
+ * returns the same 401 for both.
+ */
+export function withAuthErrorMessage(node: INode, error: any, authenticationMethod: string): Error {
+	const body = error?.context?.data ?? error?.response?.body ?? error?.response?.data;
+	const apiMessage = getErrorFromBody(body).message;
+	const wrapped: any = toNodeApiError(node, error);
+	const isOAuth = authenticationMethod === 'apifyOAuth2Api';
+
+	// The URL only goes in `description`, as for the approval error: n8n replaces any `message`
+	// containing an error code. `message` still names the Console page, since `continueOnFail`
+	// output and some tool outputs show only the message.
+	wrapped.message = isOAuth
+		? 'Apify no longer accepts this connection. Open your Apify credential in n8n and reconnect it.'
+		: 'Your Apify API token is invalid or was revoked. Create a new token in Apify Console > Settings > API & Integrations, then update your Apify credential in n8n.';
+	wrapped.messages = [wrapped.message];
+
+	const asAiTool = isUsedAsAiTool(node.type);
+	const details = apiMessage ? `Apify API response: ${apiMessage}` : undefined;
+	let link: string | undefined;
+	if (!isOAuth) {
+		link = asAiTool
+			? APIFY_INTEGRATIONS_URL
+			: `<a href="${APIFY_INTEGRATIONS_URL}" target="_blank" rel="noopener noreferrer">${APIFY_INTEGRATIONS_URL}</a>`;
+	}
+	const parts = [link, details && toDescriptionText(node, details)].filter(Boolean);
+	wrapped.description = parts.length ? parts.join(asAiTool ? '\n' : '<br>') : undefined;
+	return wrapped;
 }
 
 /**
@@ -349,11 +427,12 @@ export async function pollRunStatus(
 	// The max timeout is based on run timeout or maximum, in case there is no timeout.
 	let maxDurationMs = WAIT_FOR_FINISH_MAX_DURATION_MS;
 	let timeoutChecked = false;
+	const runPath = apiPath`/v2/actor-runs/${runId}`;
 	while (true) {
 		try {
 			const pollResult = await apiRequest.call(this, {
 				method: 'GET',
-				uri: `/v2/actor-runs/${runId}`,
+				uri: runPath,
 			});
 			const status = pollResult?.data?.status;
 			lastRunData = pollResult?.data;
@@ -437,6 +516,195 @@ export function customBodyParser(input: string | object) {
 export function isUsedAsAiTool(nodeType: string): boolean {
 	const parts = nodeType.split('.');
 	return parts[parts.length - 1] === 'apifyTool';
+}
+
+/**
+ * Text for an error description. The editor renders descriptions as HTML, so untrusted text is
+ * escaped there; as an AI tool, n8n passes the description on as plain text.
+ */
+export function toDescriptionText(node: INode, text: string): string {
+	return isUsedAsAiTool(node.type) ? text : escapeHtml(text);
+}
+
+/** Whether a request failed because it timed out, on the error n8n throws or on its cause. */
+export function isTimeoutError(error: unknown): boolean {
+	const candidates = [error, (error as { cause?: unknown })?.cause];
+	return candidates.some((candidate) => {
+		const code = (candidate as { code?: unknown })?.code;
+		return code === 'ECONNABORTED' || code === 'ETIMEDOUT' || code === 'ESOCKETTIMEDOUT';
+	});
+}
+
+/**
+ * Reads a JSON node parameter that must be an object (or, with `allowArray`, an array). Empty
+ * text means `{}`; an object is taken as is, since AI Agent tool calls sometimes send one.
+ */
+export function parseJsonParameter(
+	this: IExecuteFunctions,
+	raw: unknown,
+	label: string,
+	itemIndex: number,
+	{ allowArray = false } = {},
+): IDataObject | unknown[] {
+	let value = raw;
+	if (typeof raw === 'string') {
+		if (!raw.trim()) return {};
+		try {
+			value = JSON.parse(raw);
+		} catch {
+			value = undefined;
+		}
+	}
+	const isPlainObject = typeof value === 'object' && value !== null && !Array.isArray(value);
+	if (isPlainObject) return value as IDataObject;
+	if (allowArray && Array.isArray(value)) return value;
+	throw new NodeOperationError(
+		this.getNode(),
+		`${label} must be a JSON ${allowArray ? 'object or array' : 'object'}`,
+		{ itemIndex },
+	);
+}
+
+/**
+ * A JSON Schema property's resource mapper type: `options` for an `enum` (labelled by
+ * `enumTitles` where given; values that aren't strings, numbers or booleans are dropped, keeping
+ * titles paired with their values), else the type matching its `type`.
+ */
+export function getFieldTypeAndOptions(
+	schema: { type?: unknown; enum?: unknown; enumTitles?: unknown } = {},
+): Pick<ResourceMapperField, 'type' | 'options'> {
+	const titles: unknown[] = Array.isArray(schema.enumTitles) ? schema.enumTitles : [];
+	const options = (Array.isArray(schema.enum) ? schema.enum : [])
+		.map((value: unknown, index) => ({ value, title: titles[index] }))
+		.filter(
+			(entry): entry is { value: string | number | boolean; title: unknown } =>
+				typeof entry.value === 'string' ||
+				typeof entry.value === 'number' ||
+				typeof entry.value === 'boolean',
+		)
+		.map(({ value, title }) => ({
+			name: typeof title === 'string' ? title : String(value),
+			value,
+		}));
+	return options.length > 0 ? { type: 'options', options } : { type: getFieldType(schema.type) };
+}
+
+function getFieldType(type: unknown): FieldType {
+	switch (type) {
+		case 'boolean':
+			return 'boolean';
+		case 'integer':
+		case 'number':
+			return 'number';
+		case 'array':
+			return 'array';
+		case 'object':
+			return 'object';
+		default:
+			return 'string';
+	}
+}
+
+/** A schema value as a field's `defaultValue`; object and array fields are edited as JSON text. */
+export function toFieldDefaultValue(value: unknown): ResourceMapperField['defaultValue'] {
+	if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+		return value;
+	}
+	if (value !== null && typeof value === 'object') return JSON.stringify(value, null, 2);
+	return undefined;
+}
+
+/**
+ * A resource mapper's values for item `i`, without unset (`null`) fields so the API's own
+ * defaults apply. Reading `.value` makes n8n validate the fields and parse the JSON of object
+ * and array fields.
+ */
+export function getResourceMapperValues(
+	this: IExecuteFunctions,
+	parameterName: string,
+	i: number,
+): IDataObject {
+	const values = this.getNodeParameter(`${parameterName}.value`, i, {}) as IDataObject | null;
+	return Object.fromEntries(
+		Object.entries(values ?? {}).filter(([, value]) => value !== null && value !== undefined),
+	);
+}
+
+/** An error's message, plus the API's own reason that NodeApiError keeps in `description`. */
+export function getErrorReason(error: unknown): string {
+	if (!(error instanceof Error)) return String(error);
+	const rawDescription = (error as { description?: unknown }).description;
+	// Drop link tags meant for the error view; a notice escapes them and would show raw tags.
+	const description =
+		typeof rawDescription === 'string' ? rawDescription.replace(/<\/?a\b[^>]*>/g, '') : undefined;
+	return description && description !== error.message
+		? `${error.message} (${description})`
+		: error.message;
+}
+
+const TEXT_CONTENT_TYPES =
+	/^(text\/|application\/(.+\+)?(json|xml|javascript|ecmascript|x-ndjson|ndjson|x-www-form-urlencoded|yaml|x-yaml|graphql|csv)$)/;
+
+function decodeUtf8(buffer: Buffer): string | undefined {
+	try {
+		return new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+	} catch {
+		return undefined;
+	}
+}
+
+/**
+ * Decodes a raw response body read with `encoding: 'arraybuffer'`: JSON is parsed, other text
+ * stays a string, and binary data returns `{ binary: true }`. A body without a content type
+ * counts as text if it is valid UTF-8. `contentType` is the lowercased type without parameters.
+ */
+export function decodeResponseBody(
+	raw: unknown,
+	contentType: string,
+): { body: unknown } | { binary: true } {
+	let buffer: Buffer;
+	if (Buffer.isBuffer(raw)) buffer = raw;
+	else if (raw instanceof ArrayBuffer) buffer = Buffer.from(raw);
+	else if (typeof raw === 'string') buffer = Buffer.from(raw, 'utf8');
+	else return { body: raw ?? null };
+
+	if (buffer.length === 0) return { body: null };
+	if (contentType && !TEXT_CONTENT_TYPES.test(contentType)) return { binary: true };
+
+	const text = decodeUtf8(buffer);
+	if (text === undefined) return { binary: true };
+	if (!contentType || /^application\/(.+\+)?json$/.test(contentType)) {
+		try {
+			return { body: JSON.parse(text) };
+		} catch {
+			return { body: text };
+		}
+	}
+	return { body: text };
+}
+
+function nonEmptyString(value: unknown): string | undefined {
+	return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+}
+
+/**
+ * Finds an error message in a response body: Apify's `{ error: { type, message } }`, a flat
+ * `{ error, code }` (e.g. Web Fetch), `{ message }`, `{ detail }`, `{ title }`, or plain text.
+ */
+export function getErrorFromBody(body: unknown): { message?: string; type?: string } {
+	if (typeof body === 'string') return { message: nonEmptyString(body)?.slice(0, 1000) };
+	if (!body || typeof body !== 'object' || Array.isArray(body)) return {};
+	const data = body as IDataObject;
+	const nested = data.error && typeof data.error === 'object' ? (data.error as IDataObject) : {};
+	return {
+		message:
+			nonEmptyString(nested.message) ??
+			nonEmptyString(data.error) ??
+			nonEmptyString(data.message) ??
+			nonEmptyString(data.detail) ??
+			nonEmptyString(data.title),
+		type: nonEmptyString(nested.type) ?? nonEmptyString(data.code) ?? nonEmptyString(data.type),
+	};
 }
 
 export async function executeAndLinkItems<T extends INodeExecutionData | INodeExecutionData[]>(

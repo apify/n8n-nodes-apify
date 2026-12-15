@@ -16,7 +16,7 @@ export class Apify implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'Apify',
 		name: 'apify',
-		icon: 'file:apify-light.svg',
+		icon: { light: 'file:apify-light.svg', dark: 'file:apify-dark.svg' },
 		group: ['transform'],
 		// 2.1: requests go to the credential's base URLs instead of hardcoded hosts
 		version: [1, 2, 2.1],

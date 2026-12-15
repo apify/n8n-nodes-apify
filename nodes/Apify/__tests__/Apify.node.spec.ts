@@ -1,5 +1,6 @@
 import nock from 'nock';
 import {
+	IExecuteFunctions,
 	ILoadOptionsFunctions,
 	NodeApiError,
 	NodeOperationError,
@@ -8,7 +9,7 @@ import {
 import { Apify } from '../Apify.node';
 import { createLoadOptionsFunctions, executeWorkflow } from './utils/executeWorkflow';
 import { getDefaultBuild } from '../resources/executeActor';
-import { apiRequest } from '../resources/genericFunctions';
+import { apiPath, apiRequest, executeAndLinkItems } from '../resources/genericFunctions';
 import { abortRun } from '../resources/actor-runs/abort-run/execute';
 import { getActorRuns } from '../resources/actor-runs/get-actor-runs/execute';
 import { getRun } from '../resources/actor-runs/get-run/execute';
@@ -537,7 +538,7 @@ describe('Apify Node', () => {
 
 				const data = getTaskArrayData(nodeResult);
 				expect(Array.isArray(data)).toBe(true);
-				expect(data?.map((item: { json: any; }) => item.json)).toEqual(mockRunsList.data.items);
+				expect(data?.map((item: { json: any }) => item.json)).toEqual(mockRunsList.data.items);
 
 				expect(scope.isDone()).toBe(true);
 			});
@@ -564,7 +565,7 @@ describe('Apify Node', () => {
 
 				const data = getTaskArrayData(nodeResult);
 				expect(Array.isArray(data)).toBe(true);
-				expect(data?.map((item: { json: any; }) => item.json)).toEqual(mockRunsList.data.items);
+				expect(data?.map((item: { json: any }) => item.json)).toEqual(mockRunsList.data.items);
 
 				expect(scope.isDone()).toBe(true);
 			});
@@ -766,7 +767,7 @@ describe('Apify Node', () => {
 
 				const data = getTaskArrayData(nodeResult);
 				expect(Array.isArray(data)).toBe(true);
-				expect(data?.map((item: { json: any; }) => item.json)).toEqual(mockItems);
+				expect(data?.map((item: { json: any }) => item.json)).toEqual(mockItems);
 
 				expect(scope.isDone()).toBe(true);
 			});
@@ -1260,7 +1261,7 @@ describe('Apify Node', () => {
 
 				const data = getTaskArrayData(nodeResult);
 				expect(Array.isArray(data)).toBe(true);
-				expect(data?.map((item: { json: any; }) => item.json)).toEqual(mockItems);
+				expect(data?.map((item: { json: any }) => item.json)).toEqual(mockItems);
 
 				expect(scope.isDone()).toBe(true);
 			});
@@ -1666,7 +1667,7 @@ describe('Apify Node', () => {
 			it('should map the nested { error: { message, type } } error envelope to a NodeApiError', async () => {
 				const scope = nock(WEB_FETCH_HOST)
 					.post('/')
-					.reply(401, { error: { message: 'Unauthorized', type: 'auth' } });
+					.reply(403, { error: { message: 'Forbidden', type: 'auth' } });
 
 				let thrown: any;
 				try {
@@ -1676,7 +1677,7 @@ describe('Apify Node', () => {
 				}
 
 				expect(thrown).toBeDefined();
-				expect(thrown.message).toContain('Unauthorized');
+				expect(thrown.message).toContain('Forbidden');
 				expect(thrown.description).toContain('Web Fetch error type: auth');
 
 				expect(scope.isDone()).toBe(true);
@@ -1708,7 +1709,7 @@ describe('Apify Node', () => {
 
 				const data = getTaskArrayData(nodeResult);
 				expect(Array.isArray(data)).toBe(true);
-				expect(data?.map((item: { json: any; }) => item.json)).toEqual(mockItems);
+				expect(data?.map((item: { json: any }) => item.json)).toEqual(mockItems);
 
 				expect(scope.isDone()).toBe(true);
 			});
@@ -1836,6 +1837,49 @@ describe('Apify Node', () => {
 			expect(nodeResult.executionStatus).toBe('success');
 			expect(scope.isDone()).toBe(true);
 		});
+	});
+
+	describe('list search', () => {
+		const items = [
+			{
+				id: 'nFJndFXA5zjCTuudP',
+				title: 'Web Scraper (beta)',
+				name: 'web-scraper',
+				username: 'apify',
+			},
+			{ id: 'aYG0l9s7dbB7j3gbS', title: 'Google Maps', name: 'google-maps', username: 'apify' },
+		];
+
+		const loaders = [
+			{ name: 'listActors', uri: '/v2/acts' },
+			{ name: 'listUserActors', uri: '/v2/acts' },
+			{ name: 'listActorTasks', uri: '/v2/actor-tasks' },
+		];
+
+		const search = async (name: string, uri: string, searchTerm: string) => {
+			nock('https://api.apify.com').get(uri).query(true).reply(200, { data: { items } });
+			const context = createLoadOptionsFunctions({
+				credentialsHelper,
+				node: {
+					name: 'Apify',
+					type: 'n8n-nodes-apify.apify',
+					typeVersion: 2,
+					parameters: { authentication: 'apifyApi', actorSource: 'recentlyUsed' },
+				},
+			});
+			const listSearch = apifyNode.methods!.listSearch![name];
+			const { results } = await listSearch.call(context, searchTerm);
+			return results.map((result) => result.value);
+		};
+
+		it.each(loaders)(
+			'$name matches the search text as a case-insensitive substring',
+			async ({ name, uri }) => {
+				expect(await search(name, uri, 'scraper (B')).toEqual(['nFJndFXA5zjCTuudP']);
+				// Regex metacharacters are plain text, so ".*" matches nothing here.
+				expect(await search(name, uri, '.*')).toEqual([]);
+			},
+		);
 	});
 
 	describe('api calls', () => {
@@ -2011,6 +2055,241 @@ describe('Apify Node', () => {
 
 				await expect(operation.call(context, 0)).rejects.toBe(original);
 			});
+		});
+	});
+
+	describe('rejected token (401)', () => {
+		const INTEGRATIONS_URL = 'https://console.apify.com/settings/integrations';
+		const API_MESSAGE = 'User was not found or authentication token is not valid';
+		const unauthorized = {
+			error: { type: 'user-or-token-not-found', message: API_MESSAGE },
+		};
+
+		const runActorWorkflow = (nodeOverrides: Record<string, any> = {}) => {
+			const workflow = JSON.parse(
+				JSON.stringify(require('./workflows/actors/run-actor.workflow.json')),
+			);
+			Object.assign(workflow.nodes[0], nodeOverrides);
+			return workflow;
+		};
+
+		const catchError = async (promise: Promise<unknown>): Promise<any> => {
+			try {
+				await promise;
+			} catch (error) {
+				return error;
+			}
+			throw new Error('Expected the promise to reject');
+		};
+
+		it('should tell an API token user to create a new token, linking the Console page', async () => {
+			const scope = nock('https://api.apify.com')
+				.get('/v2/acts/nFJndFXA5zjCTuudP')
+				.reply(401, unauthorized);
+
+			const error = await catchError(
+				executeWorkflow({ credentialsHelper, workflow: runActorWorkflow() }),
+			);
+
+			expect(error).toBeInstanceOf(NodeApiError);
+			expect(error.message).toBe(
+				'Your Apify API token is invalid or was revoked. Create a new token in Apify Console > Settings > API & Integrations, then update your Apify credential in n8n.',
+			);
+			expect(error.messages).toEqual([error.message]);
+			expect(error.description).toContain(`href="${INTEGRATIONS_URL}"`);
+			expect(error.description).toContain(`Apify API response: ${API_MESSAGE}`);
+			expect(String(error.httpCode)).toBe('401');
+			expect(scope.isDone()).toBe(true);
+		});
+
+		it('should give an AI tool the Console URL as plain text', async () => {
+			const scope = nock('https://api.apify.com')
+				.get('/v2/acts/nFJndFXA5zjCTuudP')
+				.reply(401, unauthorized);
+
+			const error = await catchError(
+				executeWorkflow({
+					credentialsHelper,
+					workflow: runActorWorkflow({ type: 'n8n-nodes-apify.apifyTool' }),
+				}),
+			);
+
+			expect(error.message).toContain('Create a new token in Apify Console');
+			expect(error.description).toBe(`${INTEGRATIONS_URL}\nApify API response: ${API_MESSAGE}`);
+			expect(error.description).not.toContain('<a');
+			expect(scope.isDone()).toBe(true);
+		});
+
+		it('should tell an OAuth2 user to reconnect the credential', async () => {
+			credentialsHelper = new CredentialsHelper({
+				apifyOAuth2Api: { oauthTokenData: { access_token: 'test-token' } },
+			});
+			const scope = nock('https://api.apify.com')
+				.get('/v2/acts/nFJndFXA5zjCTuudP')
+				.reply(401, unauthorized);
+
+			const workflow = runActorWorkflow();
+			workflow.nodes[0].parameters.authentication = 'apifyOAuth2Api';
+			const error = await catchError(executeWorkflow({ credentialsHelper, workflow }));
+
+			expect(error.message).toBe(
+				'Apify no longer accepts this connection. Open your Apify credential in n8n and reconnect it.',
+			);
+			expect(error.description).toBe(`Apify API response: ${API_MESSAGE}`);
+			expect(scope.isDone()).toBe(true);
+		});
+
+		it('should rewrite a 401 when reading a key-value store record', async () => {
+			const scope = nock('https://api.apify.com')
+				.get('/v2/key-value-stores/yTfMu13hDFe9bRjx6/records/INPUT')
+				.reply(401, unauthorized);
+
+			const error = await catchError(
+				executeWorkflow({
+					credentialsHelper,
+					workflow: require('./workflows/key-value-stores/get-key-value-store-record.workflow.json'),
+				}),
+			);
+
+			expect(error.message).toContain('Your Apify API token is invalid or was revoked');
+			expect(error.description).toContain(`href="${INTEGRATIONS_URL}"`);
+			expect(scope.isDone()).toBe(true);
+		});
+
+		it('should keep the rewrite on Web Fetch instead of mapping its error body', async () => {
+			const scope = nock('https://web-fetch.apify.actor').post('/').reply(401, unauthorized);
+
+			const error = await catchError(
+				executeWorkflow({ credentialsHelper, workflow: webFetchWorkflow }),
+			);
+
+			expect(error.message).toContain('Your Apify API token is invalid or was revoked');
+			expect(error.description).not.toContain('Web Fetch error type');
+			expect(scope.isDone()).toBe(true);
+		});
+
+		it('should put the new message in the output item with Continue On Fail', async () => {
+			const scope = nock('https://api.apify.com')
+				.get('/v2/acts/nFJndFXA5zjCTuudP')
+				.reply(401, unauthorized);
+			const node = runActorWorkflow().nodes[0];
+			const context = {
+				...createLoadOptionsFunctions({ credentialsHelper, node }),
+				getInputData: () => [{ json: {} }],
+				continueOnFail: () => true,
+			} as unknown as IExecuteFunctions;
+
+			const [items] = await executeAndLinkItems.call(context, function () {
+				return apiRequest.call(this, { method: 'GET', uri: '/v2/acts/nFJndFXA5zjCTuudP' });
+			});
+
+			expect(items[0].json.error).toContain('Create a new token in Apify Console');
+			expect(scope.isDone()).toBe(true);
+		});
+
+		it('should leave other errors alone', async () => {
+			const scope = nock('https://api.apify.com')
+				.get('/v2/acts/nFJndFXA5zjCTuudP')
+				.reply(404, { error: { type: 'record-not-found', message: 'Actor was not found' } });
+
+			const error = await catchError(
+				executeWorkflow({ credentialsHelper, workflow: runActorWorkflow() }),
+			);
+
+			expect(error.message).not.toContain('Apify Console');
+			expect(scope.isDone()).toBe(true);
+		});
+	});
+
+	describe('path encoding of IDs and keys', () => {
+		const withNodeParameters = (baseWorkflow: any, nodeName: string, parameters: object) => ({
+			...baseWorkflow,
+			nodes: baseWorkflow.nodes.map((node: any) =>
+				node.name === nodeName
+					? { ...node, parameters: { ...node.parameters, ...parameters } }
+					: node,
+			),
+		});
+
+		afterEach(() => {
+			nock.cleanAll();
+		});
+
+		it('apiPath encodes each value as one path segment', () => {
+			expect(apiPath`/v2/actor-runs/${'a/b?c#d'}/abort`).toBe('/v2/actor-runs/a%2Fb%3Fc%23d/abort');
+			expect(apiPath`/v2/acts/${'janedoe~my-actor'}/runs`).toBe('/v2/acts/janedoe~my-actor/runs');
+			expect(apiPath`/v2/key-value-stores/${'abc'}/records/${'my key.json'}`).toBe(
+				'/v2/key-value-stores/abc/records/my%20key.json',
+			);
+			expect(apiPath`/v2/datasets/${'a.b'}/items`).toBe('/v2/datasets/a.b/items');
+		});
+
+		it.each(['', '.', '..'])('apiPath rejects %j', (value) => {
+			expect(() => apiPath`/v2/actor-runs/${value}`).toThrow('Invalid ID or key');
+		});
+
+		it('abort-run encodes the run ID as one path segment', async () => {
+			const scope = nock('https://api.apify.com')
+				.post('/v2/actor-runs/a%2Fb%3Fc%23d/abort')
+				.reply(200, fixtures.abortRunResult());
+
+			const workflow = withNodeParameters(
+				require('./workflows/actor-runs/abort-run.workflow.json'),
+				'Abort run',
+				{ abortRunId: 'a/b?c#d' },
+			);
+			const { executionData } = await executeWorkflow({ credentialsHelper, workflow });
+
+			const [nodeResult] = getRunTaskDataByNodeName(executionData, 'Abort run');
+			expect(nodeResult.executionStatus).toBe('success');
+			expect(scope.isDone()).toBe(true);
+		});
+
+		it('get-run encodes the run ID as one path segment', async () => {
+			const scope = nock('https://api.apify.com')
+				.get('/v2/actor-runs/a%2Fb%3Fc%23d')
+				.reply(200, fixtures.getRunResult());
+
+			const workflow = withNodeParameters(getRunWorkflow, 'Get run', {
+				runId: { __rl: true, value: 'a/b?c#d', mode: 'id' },
+			});
+			const { executionData } = await executeWorkflow({ credentialsHelper, workflow });
+
+			const [nodeResult] = getRunTaskDataByNodeName(executionData, 'Get run');
+			expect(nodeResult.executionStatus).toBe('success');
+			expect(scope.isDone()).toBe(true);
+		});
+
+		it.each(['.', '..'])(
+			'get-run rejects a run ID of %j without sending a request',
+			async (runId) => {
+				const anyRequest = nock('https://api.apify.com').get(/.*/).reply(200, {});
+
+				const workflow = withNodeParameters(getRunWorkflow, 'Get run', {
+					runId: { __rl: true, value: runId, mode: 'id' },
+				});
+				await expect(executeWorkflow({ credentialsHelper, workflow })).rejects.toThrow(
+					`Invalid ID or key: "${runId}"`,
+				);
+				expect(anyRequest.isDone()).toBe(false);
+			},
+		);
+
+		it('get-key-value-store-record encodes the record key as one path segment', async () => {
+			const scope = nock('https://api.apify.com')
+				.get('/v2/key-value-stores/yTfMu13hDFe9bRjx6/records/my%20key%2Fwith%3Fspecial%23chars')
+				.reply(200, fixtures.getKeyValueStoreRecordResult());
+
+			const workflow = withNodeParameters(
+				require('./workflows/key-value-stores/get-key-value-store-record.workflow.json'),
+				'Get Key-Value Store Record',
+				{ recordKey: { __rl: true, value: 'my key/with?special#chars', mode: 'id' } },
+			);
+			const { executionData } = await executeWorkflow({ credentialsHelper, workflow });
+
+			const [nodeResult] = getRunTaskDataByNodeName(executionData, 'Get Key-Value Store Record');
+			expect(nodeResult.executionStatus).toBe('success');
+			expect(scope.isDone()).toBe(true);
 		});
 	});
 });

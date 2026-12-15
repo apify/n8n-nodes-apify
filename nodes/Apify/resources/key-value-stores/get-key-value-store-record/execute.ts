@@ -4,7 +4,14 @@ import {
 	INodeExecutionData,
 	NodeOperationError,
 } from 'n8n-workflow';
-import { getBaseUrls, retryWithExponentialBackoff, toNodeApiError } from '../../genericFunctions';
+import {
+	apiPath,
+	getBaseUrls,
+	isAuthError,
+	retryWithExponentialBackoff,
+	toNodeApiError,
+	withAuthErrorMessage,
+} from '../../genericFunctions';
 
 export async function getKeyValueStoreRecord(
 	this: IExecuteFunctions,
@@ -17,13 +24,13 @@ export async function getKeyValueStoreRecord(
 		throw new NodeOperationError(this.getNode(), 'Store ID and Record Key are required');
 	}
 
+	const authenticationMethod = this.getNodeParameter('authentication', i) as string;
 	try {
-		const authenticationMethod = this.getNodeParameter('authentication', i) as string;
 		const { apiBaseUrl } = await getBaseUrls.call(this);
 		const apiCallFn = () =>
 			this.helpers.httpRequestWithAuthentication.call(this, authenticationMethod, {
 				method: 'GET' as IHttpRequestMethods,
-				url: `${apiBaseUrl}/v2/key-value-stores/${storeId.value}/records/${recordKey.value}`,
+				url: apiBaseUrl + apiPath`/v2/key-value-stores/${storeId.value}/records/${recordKey.value}`,
 				headers: {
 					'x-apify-integration-platform': 'n8n',
 				},
@@ -78,6 +85,9 @@ export async function getKeyValueStoreRecord(
 
 		return { json: { ...resultBase, data: finalData } };
 	} catch (error) {
+		if (isAuthError(error)) {
+			throw withAuthErrorMessage(this.getNode(), error, authenticationMethod);
+		}
 		throw toNodeApiError(this.getNode(), error);
 	}
 }
