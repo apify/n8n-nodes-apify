@@ -1,4 +1,6 @@
 import { ApplicationError, IDataObject } from 'n8n-workflow';
+import { toLanguageCode } from '../languages';
+import { PLACE_CATEGORIES } from './categories';
 import { estimateActorStartUsd, toStringList, UseCaseLimit, UseCaseSpec } from '../../useCases';
 
 // Bronze-tier prices of compass~crawler-google-places, in USD.
@@ -10,9 +12,8 @@ const PRICES_USD = {
 	review: 0.0005,
 };
 
-// Enum values of the Actor's `searchMatching`, `placeMinimumStars` and `website` inputs are
-// unverified: the public schema page shows only `all` and `allPlaces`. Check them against
-// the input schema before release.
+// Field names and enum values (`searchMatching`, `placeMinimumStars`, `website`) are verified
+// against the Actor's input schema.
 const EXACT_NAME_MATCH = 'only_exact';
 const WEBSITE_FILTERS = ['withWebsite', 'withoutWebsite'];
 
@@ -70,7 +71,15 @@ export const spec: UseCaseSpec = {
 		}
 		const filters = (params.filters ?? {}) as SearchFilters;
 		const location = String(params.location ?? '').trim();
-		const categories = toStringList(filters.categories);
+		// The Actor's category values are lowercase and it rejects any other spelling.
+		const categories = toStringList(filters.categories).map((category) => category.toLowerCase());
+		const unknownCategory = categories.find((category) => !PLACE_CATEGORIES.includes(category));
+		if (unknownCategory) {
+			throw new ApplicationError(
+				`Place category "${unknownCategory}" is not a Google Maps category. Use one such as "coffee shop" or "restaurant"`,
+			);
+		}
+		const language = toLanguageCode(params.language);
 
 		return {
 			searchStringsArray,
@@ -78,7 +87,7 @@ export const spec: UseCaseSpec = {
 			// Always sent: the Actor reads an empty value as "no limit".
 			maxCrawledPlacesPerSearch: params.maxPlaces,
 			maxReviews: params.maxReviewsPerPlace,
-			language: String(params.language ?? '').trim() || 'en',
+			language,
 			...(categories.length > 0 && { categoryFilterWords: categories }),
 			searchMatching: filters.exactNameMatch ? EXACT_NAME_MATCH : 'all',
 			...(filters.minimumStars && { placeMinimumStars: filters.minimumStars }),
@@ -90,6 +99,19 @@ export const spec: UseCaseSpec = {
 			maximumLeadsEnrichmentRecords: 0,
 			maxImages: 0,
 			enableCompetitorAnalysis: false,
+			scrapeTableReservationProvider: false,
+			scrapeOrderOnline: false,
+			includeWebResults: false,
+			scrapeDirectories: false,
+			maxQuestions: 0,
+			scrapeSocialMediaProfiles: {
+				facebooks: false,
+				instagrams: false,
+				youtubes: false,
+				tiktoks: false,
+				twitters: false,
+			},
+			verifyLeadsEnrichmentEmails: false,
 		};
 	},
 

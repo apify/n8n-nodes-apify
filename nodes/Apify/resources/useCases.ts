@@ -1,11 +1,18 @@
 import {
 	IDataObject,
 	IExecuteFunctions,
+	INode,
 	INodeExecutionData,
 	NodeApiError,
 	NodeOperationError,
 } from 'n8n-workflow';
-import { apiPath, apiRequest, pollRunStatus } from './genericFunctions';
+import {
+	apiPath,
+	apiRequest,
+	getErrorFromBody,
+	pollRunStatus,
+	toNodeApiError,
+} from './genericFunctions';
 import { consts } from '../helpers';
 
 /**
@@ -86,6 +93,27 @@ function toCount(value: unknown, limit: UseCaseLimit, clamp: boolean): number {
 	return clamp ? Math.min(count, limit.hardMax) : count;
 }
 
+const MAX_APIFY_MESSAGE_LENGTH = 500;
+
+/**
+ * Apify rejects an input the Actor's schema doesn't accept with a 400 naming the field, but n8n
+ * headlines "Bad request - please check your parameters" and puts Apify's message in a smaller description that `continueOnFail` output and AI tool results leave out. Rebuilds that error with Apify's
+ * message. Other errors keep what `apiRequest` made of them, such as the token and approval
+ * messages.
+ */
+function withInvalidInputMessage(node: INode, error: any): Error {
+	const body = error?.context?.data ?? error?.response?.body;
+	// Apify lists every allowed value of an enum field, which can run to thousands of them.
+	const apifyMessage = getErrorFromBody(body).message?.slice(0, MAX_APIFY_MESSAGE_LENGTH);
+	if (!apifyMessage || String(error?.httpCode) !== '400') return toNodeApiError(node, error);
+	// The message goes in the options: n8n replaces one set on the response when there's an httpCode.
+	return new NodeApiError(
+		node,
+		{ message: apifyMessage },
+		{ message: apifyMessage, httpCode: '400' },
+	);
+}
+
 /**
  * Runs a use-case Actor for item `i` and returns its dataset items. In gateway mode the counts
  * are clamped to their `hardMax` and the run is capped at the spec's charge estimate.
@@ -116,12 +144,17 @@ export async function executeUseCase(
 	const qs: IDataObject = { waitForFinish: 0 };
 	if (gatewayManaged) qs.maxTotalChargeUsd = roundUpUsd(spec.estimateMaxChargeUsd(input));
 
-	const run = await apiRequest.call(this, {
-		method: 'POST',
-		uri: apiPath`/v2/acts/${spec.actorId}/runs`,
-		body: input,
-		qs,
-	});
+	let run;
+	try {
+		run = await apiRequest.call(this, {
+			method: 'POST',
+			uri: apiPath`/v2/acts/${spec.actorId}/runs`,
+			body: input,
+			qs,
+		});
+	} catch (error) {
+		throw withInvalidInputMessage(this.getNode(), error);
+	}
 	const runId = run?.data?.id;
 	if (!runId) {
 		throw new NodeApiError(this.getNode(), {

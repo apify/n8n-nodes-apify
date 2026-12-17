@@ -1,4 +1,5 @@
 import { ApplicationError, IDataObject } from 'n8n-workflow';
+import { toLanguageCode } from '../languages';
 import { estimateActorStartUsd, toStringList, UseCaseLimit, UseCaseSpec } from '../../useCases';
 
 // Bronze-tier prices of compass~google-maps-reviews-scraper, in USD.
@@ -48,10 +49,8 @@ export const spec: UseCaseSpec = {
 			...(placeIds.length > 0 && { placeIds }),
 			// Always sent: the Actor reads an empty value as "all reviews".
 			maxReviews: params.maxReviews,
-			language: String(params.language ?? '').trim() || 'en',
+			language: toLanguageCode(params.language),
 			personalData: params.personalData === true,
-			// Enum values other than `newest` and `all` are unverified (the public schema page
-			// shows only those). Check them against the input schema before release.
 			...(options.sort && { reviewsSort: options.sort }),
 			...(newerThan && { reviewsStartDate: newerThan }),
 			...(options.origin && { reviewsOrigin: options.origin }),

@@ -103,7 +103,7 @@ export const properties: INodeProperties[] = [
 				type: 'string',
 				default: '',
 				description:
-					'Return only places in these Google Maps categories, one per line, e.g. "Coffee shop"',
+					'Return only places in these Google Maps categories, one per line, e.g. "coffee shop" or "restaurant". Not case-sensitive.',
 				typeOptions: {
 					rows: 3,
 				},

@@ -54,6 +54,19 @@ const SEARCH_PLACES_FIXED_INPUT = {
 	maximumLeadsEnrichmentRecords: 0,
 	maxImages: 0,
 	enableCompetitorAnalysis: false,
+	scrapeTableReservationProvider: false,
+	scrapeOrderOnline: false,
+	includeWebResults: false,
+	scrapeDirectories: false,
+	maxQuestions: 0,
+	scrapeSocialMediaProfiles: {
+		facebooks: false,
+		instagrams: false,
+		youtubes: false,
+		tiktoks: false,
+		twitters: false,
+	},
+	verifyLeadsEnrichmentEmails: false,
 };
 
 describe('Google Maps use-case operations', () => {
@@ -178,7 +191,7 @@ describe('Google Maps use-case operations', () => {
 					maxCrawledPlacesPerSearch: 200,
 					maxReviews: 20,
 					language: 'en',
-					categoryFilterWords: ['Coffee shop', 'Cafe'],
+					categoryFilterWords: ['coffee shop', 'cafe'],
 					searchMatching: 'only_exact',
 					placeMinimumStars: 'four',
 					website: 'withWebsite',
@@ -259,6 +272,124 @@ describe('Google Maps use-case operations', () => {
 			await expect(
 				executeWorkflow({ credentialsHelper, workflow: searchPlacesWorkflow }),
 			).rejects.toThrow(/Run .* did not finish with status SUCCEEDED. Run status: FAILED/);
+			expect(scope.isDone()).toBe(true);
+		});
+
+		it('should spell the language the way the Actor does, whatever case it is typed in', async () => {
+			const scope = nock(API);
+			const startedRun = mockRun(scope, 40);
+			scope
+				.post(SEARCH_PLACES_RUNS, (body) => body.language === 'pt-BR')
+				.query({ waitForFinish: 0 })
+				.reply(201, startedRun);
+
+			await executeWorkflow({
+				credentialsHelper,
+				workflow: withNode(searchPlacesWorkflow, { language: ' PT-br ' }),
+			});
+
+			expect(scope.isDone()).toBe(true);
+		});
+
+		it('should send Hebrew as the Actor\'s legacy "iw"', async () => {
+			const scope = nock(API);
+			const startedRun = mockRun(scope, 40);
+			scope
+				.post(SEARCH_PLACES_RUNS, (body) => body.language === 'iw')
+				.query({ waitForFinish: 0 })
+				.reply(201, startedRun);
+
+			await executeWorkflow({
+				credentialsHelper,
+				workflow: withNode(searchPlacesWorkflow, { language: 'he' }),
+			});
+
+			expect(scope.isDone()).toBe(true);
+		});
+
+		it('should reject an unsupported language before starting a run', async () => {
+			const scope = nock(API);
+
+			await expect(
+				executeWorkflow({
+					credentialsHelper,
+					workflow: withNode(searchPlacesWorkflow, { language: 'English' }),
+				}),
+			).rejects.toThrow('Language "English" is not supported');
+			expect(scope.isDone()).toBe(true);
+		});
+
+		it('should reject a category the Actor does not know before starting a run', async () => {
+			const scope = nock(API);
+
+			await expect(
+				executeWorkflow({
+					credentialsHelper,
+					workflow: withNode(searchPlacesWorkflow, {
+						filters: { categories: 'cafe\nCoffee place xyz' },
+					}),
+				}),
+			).rejects.toThrow('Place category "coffee place xyz" is not a Google Maps category');
+			expect(scope.isDone()).toBe(true);
+		});
+
+		it('should show the message Apify sends when it rejects the input', async () => {
+			const scope = nock(API);
+			scope
+				.post(SEARCH_PLACES_RUNS)
+				.query(true)
+				.reply(400, {
+					error: {
+						type: 'invalid-input',
+						message:
+							'Input is not valid: Field input.language must be equal to one of the allowed values',
+					},
+				});
+
+			await expect(
+				executeWorkflow({ credentialsHelper, workflow: searchPlacesWorkflow }),
+			).rejects.toThrow(
+				'Input is not valid: Field input.language must be equal to one of the allowed values',
+			);
+			expect(scope.isDone()).toBe(true);
+		});
+
+		it('should cut a very long Apify message, such as one listing every allowed value', async () => {
+			const scope = nock(API);
+			scope
+				.post(SEARCH_PLACES_RUNS)
+				.query(true)
+				.reply(400, {
+					error: {
+						type: 'invalid-input',
+						message: `Input is not valid: ${'"abbey", '.repeat(2000)}`,
+					},
+				});
+
+			const error = await executeWorkflow({
+				credentialsHelper,
+				workflow: searchPlacesWorkflow,
+			}).catch((e) => e);
+			expect(error.message).toMatch(/^Input is not valid: "abbey"/);
+			expect(error.message.length).toBeLessThanOrEqual(500);
+			expect(scope.isDone()).toBe(true);
+		});
+
+		it('should keep the approval message when the Actor needs approval', async () => {
+			const scope = nock(API);
+			scope
+				.post(SEARCH_PLACES_RUNS)
+				.query(true)
+				.reply(403, {
+					error: {
+						type: 'full-permission-actor-not-approved',
+						message: 'This Actor needs full permissions',
+					},
+				});
+
+			await expect(
+				executeWorkflow({ credentialsHelper, workflow: searchPlacesWorkflow }),
+			).rejects.toThrow(/This Actor needs full permissions/);
 			expect(scope.isDone()).toBe(true);
 		});
 
@@ -359,6 +490,18 @@ describe('Google Maps use-case operations', () => {
 				}),
 			});
 
+			expect(scope.isDone()).toBe(true);
+		});
+
+		it('should reject an unsupported language before starting a run', async () => {
+			const scope = nock(API);
+
+			await expect(
+				executeWorkflow({
+					credentialsHelper,
+					workflow: withNode(getPlaceReviewsWorkflow, { language: 'Deutsch' }),
+				}),
+			).rejects.toThrow('Language "Deutsch" is not supported');
 			expect(scope.isDone()).toBe(true);
 		});
 
