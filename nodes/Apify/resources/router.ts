@@ -6,12 +6,14 @@ import { name as actorResourceName } from './actors';
 import { name as datasetResourceName } from './datasets';
 import { name as googleMapsResourceName } from './google-maps';
 import { name as keyValueStoreResourceName } from './key-value-stores';
+import { name as youtubeResourceName } from './youtube';
 import { actorRunsRouter } from './actor-runs/router';
 import { actorTasksRouter } from './actor-tasks/router';
 import { actorsRouter } from './actors/router';
 import { datasetsRouter } from './datasets/router';
 import { googleMapsRouter } from './google-maps/router';
 import { keyValueStoresRouter } from './key-value-stores/router';
+import { youtubeRouter } from './youtube/router';
 
 export async function resourceRouter(
 	this: IExecuteFunctions,
@@ -37,6 +39,9 @@ export async function resourceRouter(
 
 		case keyValueStoreResourceName:
 			return await keyValueStoresRouter.call(this, i);
+
+		case youtubeResourceName:
+			return await youtubeRouter.call(this, i);
 
 		default:
 			throw new NodeOperationError(this.getNode(), `Resource ${resource} not found`);
