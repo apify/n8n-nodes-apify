@@ -13,12 +13,27 @@ const PRICES_USD = {
 // Longest video assumed when pricing AI transcription, as video length is unbounded.
 const ASSUMED_MAX_VIDEO_MINUTES = 30; // provisional
 
-// Stored values of the Actor's `transcriptionAndSubtitle` and `subtitlesFormat` inputs are
-// unverified: its public schema page shows only the example `NONE` and `srt`, and the README
-// only the dropdown labels. Check them against the input schema before release.
+// Values of the Actor's `transcriptionAndSubtitle` input, from its live input schema.
+// `ALWAYS_TRANSCRIBE` is not offered: it always bills per-minute transcription.
 export const TRANSCRIPTION_NONE = 'NONE';
-export const TRANSCRIPTION_SUBTITLES = 'SUBTITLES';
-export const TRANSCRIPTION_AI_FALLBACK = 'SUBTITLES_AND_TRANSCRIPTION';
+export const TRANSCRIPTION_SUBTITLES = 'ALWAYS_SUBTITLES';
+export const TRANSCRIPTION_AI_FALLBACK = 'TRANSCRIPTION_AS_FALLBACK';
+const TRANSCRIPTION_ALWAYS = 'ALWAYS_TRANSCRIBE';
+
+// Values of the Actor's `subtitlesLanguage` input: the Actor rejects any other.
+export const SUBTITLE_LANGUAGES: Array<{ name: string; value: string }> = [
+	{ name: 'Any', value: 'any' },
+	{ name: 'Dutch', value: 'nl' },
+	{ name: 'English', value: 'en' },
+	{ name: 'French', value: 'fr' },
+	{ name: 'German', value: 'de' },
+	{ name: 'Italian', value: 'it' },
+	{ name: 'Japanese', value: 'ja' },
+	{ name: 'Korean', value: 'ko' },
+	{ name: 'Portuguese', value: 'pt' },
+	{ name: 'Russian', value: 'ru' },
+	{ name: 'Spanish', value: 'es' },
+];
 const SUBTITLES_PLAIN_TEXT = 'plaintext';
 
 interface VideoOptions {
@@ -106,7 +121,8 @@ export const spec: UseCaseSpec = {
 		const perVideo =
 			PRICES_USD.video +
 			(input.oldestPostDate ? PRICES_USD.dateRangePerVideo : 0) +
-			(input.transcriptionAndSubtitle === TRANSCRIPTION_AI_FALLBACK
+			(input.transcriptionAndSubtitle === TRANSCRIPTION_AI_FALLBACK ||
+			input.transcriptionAndSubtitle === TRANSCRIPTION_ALWAYS
 				? PRICES_USD.transcriptionPerMinute * ASSUMED_MAX_VIDEO_MINUTES
 				: 0);
 		return countVideos(input) * perVideo;

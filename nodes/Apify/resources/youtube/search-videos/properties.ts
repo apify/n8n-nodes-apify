@@ -1,6 +1,7 @@
 import { INodeProperties } from 'n8n-workflow';
 import {
 	SHORTS,
+	SUBTITLE_LANGUAGES,
 	TRANSCRIPTION_AI_FALLBACK,
 	TRANSCRIPTION_NONE,
 	TRANSCRIPTION_SUBTITLES,
@@ -91,9 +92,10 @@ export const properties: INodeProperties[] = [
 			{
 				displayName: 'Subtitle Language',
 				name: 'subtitleLanguage',
-				type: 'string',
+				type: 'options',
 				default: 'en',
-				description: 'Language code of the subtitles to return, e.g. "en" or "de"',
+				options: SUBTITLE_LANGUAGES,
+				description: 'Language of the subtitles to return',
 			},
 			{
 				displayName: 'Subtitles and Transcription',

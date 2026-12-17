@@ -170,7 +170,7 @@ describe('YouTube use-case operations', () => {
 					maxResults: 50,
 					maxResultsShorts: 20,
 					oldestPostDate: '2025-01-31',
-					transcriptionAndSubtitle: 'SUBTITLES_AND_TRANSCRIPTION',
+					transcriptionAndSubtitle: 'TRANSCRIPTION_AS_FALLBACK',
 					subtitlesLanguage: 'de',
 					subtitlesFormat: 'plaintext',
 					...FIXED_INPUT,
@@ -185,7 +185,7 @@ describe('YouTube use-case operations', () => {
 					maxShorts: 100,
 					options: {
 						publishedAfter: '2025-01-31T00:00:00',
-						transcription: 'SUBTITLES_AND_TRANSCRIPTION',
+						transcription: 'TRANSCRIPTION_AS_FALLBACK',
 						subtitleLanguage: 'de',
 					},
 				},
