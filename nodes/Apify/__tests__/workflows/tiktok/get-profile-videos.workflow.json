@@ -1,0 +1,40 @@
+{
+	"name": "Get profile videos workflow",
+	"nodes": [
+		{
+			"parameters": {
+				"authentication": "apifyApi",
+				"resource": "TikTok",
+				"operation": "Get profile videos",
+				"profiles": "apifylife\ntiktok",
+				"maxVideos": 20,
+				"subtitles": "NEVER_DOWNLOAD_SUBTITLES",
+				"options": {}
+			},
+			"id": "9d3f4e56-7081-4c9a-9d2e-3f4a5b6c7d83",
+			"name": "Get profile videos",
+			"type": "n8n-nodes-apify.apify",
+			"typeVersion": 2.1,
+			"position": [1460, 520],
+			"credentials": {
+				"apifyApi": {
+					"id": "dJAynKkN2pRqy3Ko",
+					"name": "Apify account"
+				}
+			}
+		}
+	],
+	"pinData": {},
+	"connections": {},
+	"active": false,
+	"settings": {
+		"executionOrder": "v1"
+	},
+	"versionId": "ae4f5f67-8192-4dab-8e3f-4a5b6c7d8e94",
+	"meta": {
+		"templateCredsSetupCompleted": true,
+		"instanceId": "3f65ba173ae28613be507e94c0a98de4375527c55e31b7fc173a4edee4e2ded3"
+	},
+	"id": "TtProfileVideos01",
+	"tags": []
+}
