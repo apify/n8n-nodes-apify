@@ -1233,7 +1233,7 @@ describe('Server Actors (Send Server Actor request)', () => {
 						value: { 'body:url': 'https://example.com', 'body:wait': 'soon' },
 					},
 				}),
-			).rejects.toThrow(/"wait" must be a number, but it is "soon"\./);
+			).rejects.toThrow(/"wait" must be a number, but it's "soon"\./);
 			expect(api.isDone()).toBe(true);
 		});
 
