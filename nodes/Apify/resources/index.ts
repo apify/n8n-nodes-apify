@@ -8,6 +8,7 @@ import * as actorTasks from './actor-tasks';
 import * as actorRuns from './actor-runs';
 import * as datasets from './datasets';
 import * as googleMaps from './google-maps';
+import * as googleSearch from './google-search';
 import * as keyValueStores from './key-value-stores';
 
 const authenticationProperties: INodeProperties[] = [];
@@ -41,6 +42,10 @@ const resourceSelect: INodeProperties[] = [
 				value: 'Google Maps',
 			},
 			{
+				name: 'Google Search',
+				value: 'Google Search',
+			},
+			{
 				name: 'Key-Value Store',
 				value: 'Key-Value Stores',
 			},
@@ -57,6 +62,7 @@ const rawProperties: INodeProperties[] = [
 	...actorRuns.properties,
 	...datasets.properties,
 	...googleMaps.properties,
+	...googleSearch.properties,
 	...keyValueStores.properties,
 ];
 
@@ -69,6 +75,7 @@ const methods = aggregateNodeMethods([
 	actorRuns.methods,
 	datasets.methods,
 	googleMaps.methods,
+	googleSearch.methods,
 	keyValueStores.methods,
 ]);
 
