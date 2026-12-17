@@ -84,7 +84,7 @@ jobs:
             contents: write
 
       - name: Commit version update
-        uses: apify/actions/signed-commit@62f09e2456d6bfab33891dc37a604c67aeb98298 # v1.10.0
+        uses: apify/actions/signed-commit@80ebbbcc97ebc7387196b95bdf552529ada20033 # v1.14.0
         with:
           message: "chore(release): set version to ${{ env.VERSION }} [skip ci]"
           add: 'package.json package-lock.json'
