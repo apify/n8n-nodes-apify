@@ -168,6 +168,44 @@ describe('Google Search use-case operations', () => {
 			expect(scope.isDone()).toBe(true);
 		});
 
+		it('should keep the case of zh-CN and map the legacy Hebrew code', async () => {
+			for (const [searchLanguage, expected] of [
+				['zh-cn', 'zh-CN'],
+				['ZH-TW', 'zh-TW'],
+				['he', 'iw'],
+			]) {
+				const scope = nock(API);
+				const startedRun = mockRun(scope, 2);
+				scope
+					.post(SEARCH_GOOGLE_RUNS, (body) => body.searchLanguage === expected)
+					.query({ waitForFinish: 0 })
+					.reply(201, startedRun);
+
+				await executeWorkflow({
+					credentialsHelper,
+					workflow: withNode(searchGoogleWorkflow, { options: { searchLanguage } }),
+				});
+
+				expect(scope.isDone()).toBe(true);
+			}
+		});
+
+		it.each([
+			[{ country: 'uk' }, 'Country "uk" is not supported'],
+			[{ country: 'Germany' }, 'Country "Germany" is not supported'],
+			[{ searchLanguage: 'lang_en' }, 'Search language "lang_en" is not supported'],
+		])('should reject %j before starting a run', async (options, message) => {
+			const scope = nock(API);
+
+			await expect(
+				executeWorkflow({
+					credentialsHelper,
+					workflow: withNode(searchGoogleWorkflow, { options }),
+				}),
+			).rejects.toThrow(message);
+			expect(scope.isDone()).toBe(true);
+		});
+
 		it('should clamp the pages and cap the charge at the estimate in gateway mode', async () => {
 			const scope = nock(API);
 			const startedRun = mockRun(scope, 10); // 5 pages x 2 search terms
