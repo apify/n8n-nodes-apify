@@ -1,0 +1,39 @@
+{
+	"name": "Get page posts workflow",
+	"nodes": [
+		{
+			"parameters": {
+				"authentication": "apifyApi",
+				"resource": "Facebook",
+				"operation": "Get page posts",
+				"pageUrls": "https://www.facebook.com/humansofnewyork\nhttps://www.facebook.com/nasa",
+				"maxPosts": 20,
+				"options": {}
+			},
+			"id": "5a1d7c62-8e3f-4a1b-b2c4-4e2c7d3a9f22",
+			"name": "Get page posts",
+			"type": "n8n-nodes-apify.apify",
+			"typeVersion": 2.1,
+			"position": [1460, 520],
+			"credentials": {
+				"apifyApi": {
+					"id": "dJAynKkN2pRqy3Ko",
+					"name": "Apify account"
+				}
+			}
+		}
+	],
+	"pinData": {},
+	"connections": {},
+	"active": false,
+	"settings": {
+		"executionOrder": "v1"
+	},
+	"versionId": "6a1e3f0b-2c4d-4b8e-9f71-5d0a2c9e7b31",
+	"meta": {
+		"templateCredsSetupCompleted": true,
+		"instanceId": "3f65ba173ae28613be507e94c0a98de4375527c55e31b7fc173a4edee4e2ded3"
+	},
+	"id": "Fb1GetPagePosts01",
+	"tags": []
+}
