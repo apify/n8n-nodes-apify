@@ -6,10 +6,8 @@ const PRICES_USD = {
 	ad: 0.005,
 };
 
-// The Actor's `activeStatus` accepts "Active", "Inactive" and "Active and inactive", but the
-// public schema page lists no exact strings. These values are unverified: `active` and
-// `inactive` are guesses, and an empty string (the schema's own example) is assumed to mean
-// both. Check them against the input schema before release.
+// The Actor's `activeStatus` enum is `""` (active and inactive), `active` and `inactive`;
+// verified against its input schema and real runs.
 const ACTIVE_STATUS_INPUT: Record<string, string> = {
 	active: 'active',
 	inactive: 'inactive',
