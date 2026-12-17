@@ -6,7 +6,7 @@ import type {
 } from 'n8n-workflow';
 
 import { APIFY_API_URL } from '../nodes/Apify/helpers/consts';
-// eslint-disable-next-line
+
 export class ApifyApi implements ICredentialType {
 	name = 'apifyApi';
 

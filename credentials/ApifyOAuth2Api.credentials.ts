@@ -1,13 +1,19 @@
 import type { ICredentialType, INodeProperties } from 'n8n-workflow';
 
 const scopes = ['profile', 'full_api_access'];
-// eslint-disable-next-line
 export class ApifyOAuth2Api implements ICredentialType {
 	name = 'apifyOAuth2Api';
 
 	extends = ['oAuth2Api'];
 
 	displayName = 'Apify OAuth2 API';
+
+	icon = {
+		light: 'file:../nodes/Apify/apify-light.svg',
+		dark: 'file:../nodes/Apify/apify-dark.svg',
+	} as const;
+
+	documentationUrl = 'https://docs.apify.com/platform/integrations/n8n';
 
 	properties: INodeProperties[] = [
 		{

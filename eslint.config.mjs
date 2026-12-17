@@ -11,8 +11,7 @@ export default [
 			'**/*.js',
 			'**/node_modules/**',
 			'**/dist/**',
-			'**//__tests__/**',
-			'nodes/Apify/__tests__/**',
+			'__tests__/**',
 		],
 	},
 
@@ -28,15 +27,6 @@ export default [
 		files: ['package.json'],
 		rules: {
 			'n8n-nodes-base/community-package-json-name-still-default': 'off',
-		},
-	},
-
-	// credentials specific
-	{
-		files: ['credentials/**/*.ts'],
-		rules: {
-			'n8n-nodes-base/cred-class-field-documentation-url-missing': 'off',
-			'n8n-nodes-base/cred-class-field-documentation-url-miscased': 'off',
 		},
 	},
 

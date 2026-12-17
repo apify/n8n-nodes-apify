@@ -31,11 +31,18 @@ jobs:
       - name: Lint code
         run: npm run lint
 
+      # The root config covers only nodes/ and credentials/; the specs have their own.
       - name: Type-check
-        run: npx tsc --noEmit
+        run: |
+          npx tsc --noEmit
+          npx tsc --noEmit -p __tests__/tsconfig.json
 
       - name: Build project
         run: npm run build
 
       - name: Run tests
         run: npm run test
+
+      # The lint n8n's community package review runs; needs the build, since it also lints dist/.
+      - name: Scan like n8n's community package review
+        run: npm run scan

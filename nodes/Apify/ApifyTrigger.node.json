@@ -1,5 +1,5 @@
 {
-	"node": "@apify/n8n-nodes-apify.ApifyTrigger",
+	"node": "@apify/n8n-nodes-apify.apifyTrigger",
 	"nodeVersion": "1.0",
 	"codexVersion": "1.0",
 	"categories": ["Development", "Data & Storage", "Utility"],

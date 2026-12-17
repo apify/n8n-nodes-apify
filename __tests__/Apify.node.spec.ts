@@ -6,19 +6,23 @@ import {
 	NodeOperationError,
 	ResourceMapperFields,
 } from 'n8n-workflow';
-import { Apify } from '../Apify.node';
+import { Apify } from '../nodes/Apify/Apify.node';
 import { createLoadOptionsFunctions, executeWorkflow } from './utils/executeWorkflow';
-import { getDefaultBuild } from '../resources/executeActor';
-import { apiPath, apiRequest, executeAndLinkItems } from '../resources/genericFunctions';
-import { abortRun } from '../resources/actor-runs/abort-run/execute';
-import { getActorRuns } from '../resources/actor-runs/get-actor-runs/execute';
-import { getRun } from '../resources/actor-runs/get-run/execute';
-import { getUserRunsList } from '../resources/actor-runs/get-user-runs-list/execute';
-import { getLastRun } from '../resources/actors/get-last-run/execute';
-import { scrapeSingleUrl } from '../resources/actors/scrape-single-url/execute';
-import { webFetch } from '../resources/actors/web-fetch/execute';
-import { getItems } from '../resources/datasets/get-items/execute';
-import { getKeyValueStoreRecord } from '../resources/key-value-stores/get-key-value-store-record/execute';
+import { getDefaultBuild } from '../nodes/Apify/resources/executeActor';
+import {
+	apiPath,
+	apiRequest,
+	executeAndLinkItems,
+} from '../nodes/Apify/resources/genericFunctions';
+import { abortRun } from '../nodes/Apify/resources/actor-runs/abort-run/execute';
+import { getActorRuns } from '../nodes/Apify/resources/actor-runs/get-actor-runs/execute';
+import { getRun } from '../nodes/Apify/resources/actor-runs/get-run/execute';
+import { getUserRunsList } from '../nodes/Apify/resources/actor-runs/get-user-runs-list/execute';
+import { getLastRun } from '../nodes/Apify/resources/actors/get-last-run/execute';
+import { scrapeSingleUrl } from '../nodes/Apify/resources/actors/scrape-single-url/execute';
+import { webFetch } from '../nodes/Apify/resources/actors/web-fetch/execute';
+import { getItems } from '../nodes/Apify/resources/datasets/get-items/execute';
+import { getKeyValueStoreRecord } from '../nodes/Apify/resources/key-value-stores/get-key-value-store-record/execute';
 import { CredentialsHelper } from './utils/credentialHelper';
 import { getRunTaskDataByNodeName, getTaskData } from './utils/getNodeResultData';
 import getRunWorkflow from './workflows/actor-runs/get-run.workflow.json';
@@ -28,7 +32,7 @@ import runActorAndGetDatasetWorkflow from './workflows/actors/run-actor-and-get-
 import webFetchWorkflow from './workflows/actors/web-fetch.workflow.json';
 import runTaskAndGetDatasetWorkflow from './workflows/actor-tasks/run-task-and-get-dataset.workflow.json';
 import * as fixtures from './utils/fixtures';
-import * as helpers from '../helpers';
+import * as helpers from '../nodes/Apify/helpers';
 import { getTaskArrayData } from './utils/getNodeResultData';
 
 describe('Apify Node', () => {

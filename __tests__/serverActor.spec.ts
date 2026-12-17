@@ -6,19 +6,19 @@ import {
 	NodeHelpers,
 	ResourceMapperFields,
 } from 'n8n-workflow';
-import { Apify } from '../Apify.node';
+import { Apify } from '../nodes/Apify/Apify.node';
 import { createLoadOptionsFunctions, executeWorkflow } from './utils/executeWorkflow';
 import { CredentialsHelper } from './utils/credentialHelper';
 import { getRunTaskDataByNodeName, getTaskData } from './utils/getNodeResultData';
 import sendServerActorRequestWorkflow from './workflows/actors/send-server-actor-request.workflow.json';
-import { decodeResponseBody, getErrorFromBody } from '../resources/genericFunctions';
+import { decodeResponseBody, getErrorFromBody } from '../nodes/Apify/resources/genericFunctions';
 import {
 	CUSTOM_ENDPOINT,
 	getServerActorOpenApi,
 	MCP_ONLY,
 	NO_ACTOR_SELECTED,
 	NO_SERVER_INTERFACE,
-} from '../resources/serverActor';
+} from '../nodes/Apify/resources/serverActor';
 import {
 	getEndpointFields,
 	getEndpointFieldTargets,
@@ -26,8 +26,8 @@ import {
 	parseEndpointValue,
 	parseOpenApiEndpoints,
 	resolveRefs,
-} from '../resources/serverActorOpenApi';
-import { SERVER_ACTOR_REQUEST_TIMEOUT_MS } from '../helpers/consts';
+} from '../nodes/Apify/resources/serverActorOpenApi';
+import { SERVER_ACTOR_REQUEST_TIMEOUT_MS } from '../nodes/Apify/helpers/consts';
 
 // Web Fetch (apify/web-fetch), a public Server Actor maintained by Apify. Every request below is
 // answered by nock and network access is disabled, so the tests never reach the Actor.
