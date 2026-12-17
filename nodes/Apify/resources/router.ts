@@ -5,12 +5,14 @@ import { name as actorTaskResourceName } from './actor-tasks';
 import { name as actorResourceName } from './actors';
 import { name as datasetResourceName } from './datasets';
 import { name as googleMapsResourceName } from './google-maps';
+import { name as instagramResourceName } from './instagram';
 import { name as keyValueStoreResourceName } from './key-value-stores';
 import { actorRunsRouter } from './actor-runs/router';
 import { actorTasksRouter } from './actor-tasks/router';
 import { actorsRouter } from './actors/router';
 import { datasetsRouter } from './datasets/router';
 import { googleMapsRouter } from './google-maps/router';
+import { instagramRouter } from './instagram/router';
 import { keyValueStoresRouter } from './key-value-stores/router';
 
 export async function resourceRouter(
@@ -34,6 +36,9 @@ export async function resourceRouter(
 
 		case googleMapsResourceName:
 			return await googleMapsRouter.call(this, i);
+
+		case instagramResourceName:
+			return await instagramRouter.call(this, i);
 
 		case keyValueStoreResourceName:
 			return await keyValueStoresRouter.call(this, i);
