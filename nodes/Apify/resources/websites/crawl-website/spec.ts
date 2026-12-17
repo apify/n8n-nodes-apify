@@ -47,8 +47,7 @@ export const spec: UseCaseSpec = {
 			// Always sent: `maxResults` is the only page limit, since the Actor drops `maxCrawlPages`.
 			maxResults: params.maxResults,
 			maxCrawlDepth: params.maxCrawlDepth,
-			// The schema page types the globs as plain strings; Website Content Crawler took
-			// `{ glob }` objects. Unverified: check the input schema before release.
+			// Plain strings work: verified with real runs (include and exclude both take effect).
 			includeUrlGlobs,
 			excludeUrlGlobs,
 			...FIXED_INPUT,

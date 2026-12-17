@@ -13,9 +13,9 @@ export const PRICES_USD = {
 	browserPage: 0.0038,
 };
 
-// The Actor's schema page lists the crawler types as Basic and Browser, but its example input
-// uses the stored value `cheerio` for Basic. `playwright:firefox` for Browser is unverified (it
-// is the value Website Content Crawler uses): check both against the input schema before release.
+// Stored `crawlerType` values, verified against the live input schema and real runs: Basic
+// charges `basic-page`, Browser charges `browser-page`. Browser needs at least 2048 MB of memory
+// (the Actor aborts below that); the node sends no memory, so the Actor's 4096 MB default applies.
 export const BASIC_CRAWLER = 'cheerio';
 export const BROWSER_CRAWLER = 'playwright:firefox';
 
@@ -57,7 +57,7 @@ export function toStartUrls(value: unknown): { url: string }[] {
 
 /** Fixed input: readable text output and Apify Proxy, which are the Actor's own defaults. */
 export const FIXED_INPUT = {
-	// Unverified raw value: the example input shows `readableText`.
+	// Verified against the input schema (enum value, and the Actor's default).
 	htmlTransformer: 'readableText',
 	proxyConfiguration: { useApifyProxy: true },
 };
