@@ -1,8 +1,7 @@
 import { INodePropertyOptions } from 'n8n-workflow';
 
-// Values of the Actors' `downloadSubtitlesOptions` input. Only `NEVER_DOWNLOAD_SUBTITLES` is
-// confirmed by the public schema page; the other two are unverified. Check them against the
-// input schema before release.
+// Values of the Actors' `downloadSubtitlesOptions` input, verified against the live input schemas
+// and real runs. The Actors' fourth value, `TRANSCRIBE_ALL_VIDEOS`, is deliberately not offered.
 export const SUBTITLES_NONE = 'NEVER_DOWNLOAD_SUBTITLES';
 export const SUBTITLES_ONLY = 'DOWNLOAD_SUBTITLES';
 export const SUBTITLES_WITH_TRANSCRIPTION = 'DOWNLOAD_AND_TRANSCRIBE_VIDEOS_WITHOUT_SUBTITLES';

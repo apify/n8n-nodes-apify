@@ -11,8 +11,7 @@ const PRICES_USD = {
 	transcriptPerMinute: 0.041,
 };
 
-// Enum values of `profileSorting` are unverified: the public schema page shows only `latest`
-// in its example. Check them against the input schema before release.
+// Enum values of `profileSorting`, verified against the live input schema and real runs.
 const SORTINGS = ['latest', 'popular', 'oldest'];
 
 interface ProfileOptions {
