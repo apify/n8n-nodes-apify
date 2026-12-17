@@ -31,8 +31,11 @@ jobs:
       - name: Lint code
         run: npm run lint
 
+      # The root config covers only nodes/ and credentials/; the specs have their own.
       - name: Type-check
-        run: npx tsc --noEmit
+        run: |
+          npx tsc --noEmit
+          npx tsc --noEmit -p __tests__/tsconfig.json
 
       - name: Build project
         run: npm run build

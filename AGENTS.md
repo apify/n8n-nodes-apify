@@ -18,10 +18,10 @@ npm install            # engine-strict=true: hard-fails outside the Node engines
 npm run build          # -> dist/ (icons copied by gulpfile.js)
 npm run dev            # n8n dev server with this node linked
 npm run lint           # ESLint 9 + n8n-nodes-base rules; lint:fix to autofix
-npx tsc --noEmit       # type check — same as CI
+npx tsc --noEmit       # type check nodes/ and credentials/ — CI also runs it with -p __tests__/tsconfig.json
 npm test               # jest; sets WEBHOOK_URL=https://localhost:5678
 npm run scan           # n8n's community package review lint; run after build
-npm run format         # prettier on nodes/ and credentials/
+npm run format         # prettier on nodes/, credentials/ and __tests__/
 ```
 
 Single test: `npx jest -t '<test name>'` or `npx jest <path>`.
@@ -29,7 +29,7 @@ Single test: `npx jest -t '<test name>'` or `npx jest <path>`.
 CI runs lint → `tsc --noEmit` → build → test → scan for PRs and pushes to `master` on Node 24.22.1 and
 26.12.1: the first releases of each line patched for CVE-2026-111497, matching `package.json`
 engines (`^24.22.1 || >=26.12.1`). Don't add Node 22: `npm ci` fails there
-(`n8n-workflow` → `isolated-vm` requires Node 24). `publish.yml` builds, tests and scans on 26.12.1 only;
+(`n8n-workflow` → `isolated-vm` requires Node 24). `publish.yml` builds, tests and scans on 26.14.0 only;
 `master` is already covered by the CI matrix. The README and `.nvmrc` ask contributors for
 24.22.1, since `npm run dev` runs `n8n@latest`, which needs Node 24. Change the versions in all
 of these together. `.npmrc` sets `min-release-age=7`, so
@@ -200,9 +200,12 @@ HTTP requests so `nock` can intercept them. Consequences:
   `eslint-disable` comments ignored. So tests and dev-only files stay out of those folders even
   though they never ship, and `eslint.config.mjs` overrides or disable comments can't silence its
   rules. `npm run scan` runs the same lint locally (`@n8n/scan-community-package`, pinned and bumped
-  by Renovate), skipping only the provenance checks, which need a published version. It crashes on
-  npm 12, whose `npm pack --json` returns an object the scanner can't read; use the npm bundled
-  with Node 24/26.
+  by Renovate), skipping only the provenance checks, which need a published version. The rules
+  ship in the scanner's `@n8n/eslint-plugin-community-nodes`, and the review runs the latest
+  scanner while the 7-day cooldown holds ours back, so a green scan is a floor, not a guarantee.
+  Renovate opens scanner bumps off-schedule to keep that lag near 7 days. The scanner crashes on
+  npm 12, whose `npm pack --json` returns an object it can't read, so the `scan` script runs it
+  under `npm exec --package=npm@11`, and `packageManager` plus a Renovate rule hold npm on 11.
 - `nodes.config.js` (the `@n8n/node-cli` OpenAPI generator config) is historical:
   `openapi.yaml`/`openapi.config.json` aren't in the repo and `npm run merge:api` can't run as-is.
   The live properties are the hand-written `resources/**/properties.ts` — edit those.

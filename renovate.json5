@@ -49,6 +49,19 @@
 			matchPackageNames: ['nock'],
 			allowedVersions: '<15',
 		},
+		{
+			// `npm run scan` crashes on npm 12: the scanner can't read the object npm 12's
+			// `npm pack --json` returns. Drop this rule once @n8n/scan-community-package handles it.
+			matchDepTypes: ['packageManager'],
+			matchPackageNames: ['npm'],
+			allowedVersions: '<12',
+		},
+		{
+			// n8n's review runs the latest scanner, so open its bump as soon as the cooldown ends
+			// instead of waiting for Wednesday; the gate then trails the review by ~7 days, not ~14.
+			matchPackageNames: ['@n8n/scan-community-package'],
+			schedule: ['* * * * *'],
+		},
 	],
 
 	// Weekly lockfile rebuild — the only time transitive dependencies are refreshed.

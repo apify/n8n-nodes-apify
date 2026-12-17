@@ -24,17 +24,17 @@
 		"node": "^24.22.1 || >=26.12.1",
 		"npm": ">=11.10.0"
 	},
-	"packageManager": "npm@12.2.3",
+	"packageManager": "npm@11.21.3",
 	"main": "index.js",
 	"scripts": {
 		"build": "n8n-node build",
 		"build:watch": "tsc --watch",
 		"dev": "n8n-node dev",
-		"format": "prettier nodes credentials --write",
+		"format": "prettier nodes credentials __tests__ --write",
 		"lint": "n8n-node lint",
 		"lint:fix": "n8n-node lint --fix",
 		"merge:api": "npx openapi-merge-cli --config ./openapi.config.json",
-		"scan": "scan-community-package .",
+		"scan": "npm exec --yes --package=npm@11 -- scan-community-package .",
 		"test": "WEBHOOK_URL=https://localhost:5678 jest --config jest.config.js"
 	},
 	"files": [
