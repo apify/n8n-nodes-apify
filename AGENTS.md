@@ -92,8 +92,9 @@ Every level of `nodes/Apify/resources/` repeats the same shape:
   (exports `name`, `option`, `properties`), `hooks.ts` (a transform point, mostly identity).
 - **Resource folder** (`actors/`) — `index.ts` builds the Operation select from each operation's
   `option`; `router.ts` switches on `resource`/`operation` and calls the handler.
-- **Top level** — `resources/index.ts` builds the Resource select over the five resources
-  (`Actors`, `Actor tasks`, `Actor runs`, `Datasets`, `Key-Value Stores`) and merges all methods.
+- **Top level** — `resources/index.ts` builds the Resource select over the resources
+  (`Actors`, `Actor tasks`, `Actor runs`, `Datasets`, `Google Maps`, `Key-Value Stores`) and
+  merges all methods.
 
 Resource and operation values are the human-readable strings (`'Actors'`, `'Run actor'`), used
 verbatim in `displayOptions.show` and the router switches. Import the exported `name` constants
@@ -152,6 +153,34 @@ n8n renders error descriptions as HTML (sanitized, but links and images pass), s
 text there goes through `toDescriptionText`, which escapes it except in AI tool mode, where the
 description reaches the agent as plain text.
 
+### Use-case operations (Gateway credits) — `resources/useCases.ts`
+
+Curated operations such as `Google Maps → Search places` run one fixed Actor, so n8n Cloud can
+offer them on Gateway credits, billed through n8n's shared Apify account. n8n's
+`supportedActions` allowlist keys on the literal `resource`/`operation` values, so those are a
+public contract: never rename them. The generic operations stay off the allowlist.
+
+Each operation folder (`google-maps/search-places/`) adds a `spec.ts` exporting a `UseCaseSpec`:
+`actorId`, the `maxResults` count (plus any `extraLimits`) with `default`/`min`/`hardMax`, the
+other node `parameters`, the Bronze `eventPricesUsd`, `buildInput` (node parameters to Actor
+input, including fixed values that keep paid add-ons off), `getMaxItems` (the dataset `limit`) and
+`estimateMaxChargeUsd`. Its `execute.ts` only calls `executeUseCase`, which starts the run on the
+default build, waits with `pollRunStatus`, throws unless the run SUCCEEDED, and reads at most
+`getMaxItems` dataset items. Send counts explicitly: these Actors read an empty count as no limit.
+
+Gateway mode is `node.credentials.apifyApi.__aiGatewayManaged === true` with `apifyApi`
+authentication. Only then are counts clamped to `hardMax` and `maxTotalChargeUsd` set to the
+estimate (the start fee assumes 32 GB, so no Actor lookup is needed); regular mode sends the
+user's values with no cap, and these operations have no `maxTotalChargeUsd` field. Defaults and
+hard maxes marked `// provisional` await sign-off. Use-case operations take no resource locators,
+`loadOptions` or `listSearch`, so they work with only a gateway credential.
+Property `default`s go through a plain identifier (`const placesDefault = PLACES.default`), as
+n8n's lint can't read a member expression, and the lint wants singular resource names, so the
+`Google Maps` value is labelled `Google Maps Place`.
+
+To add one: copy `google-maps/search-places/`, write its `spec.ts` from the Actor's input schema
+and pricing, register it as in "Adding an operation", and test both modes with `nock`.
+
 ### Trigger node — `ApifyTrigger.node.ts`
 
 Self-contained: its own properties (reusing the Actor/task locator overrides) plus
@@ -166,7 +195,8 @@ into the four terminal `ACTOR.RUN.*` events.
 2. Register it in the resource's `index.ts` (the `operations` array — but `operationsV1` *and*
    `operationsV2` under `actors/` — plus `rawProperties`) and in its `router.ts` (import `name`,
    add a `case`).
-3. If it starts a run, go through `executeActor` and add `maxTotalChargeUsd`.
+3. If it starts a run, go through `executeActor` and add `maxTotalChargeUsd` — unless it's a
+   use-case operation, which goes through `executeUseCase` instead.
 4. Add a workflow fixture under `__tests__/workflows/<resource>/` and a `nock`-backed spec.
 
 ## Testing
