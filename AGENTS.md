@@ -247,5 +247,5 @@ HTTP requests so `nock` can intercept them. Consequences:
 - Conventional Commits (`feat:`, `fix:`, `chore:`, `ci:`, `docs:`); PRs target `master`.
 - Never bump the version by hand. Publishing a GitHub Release tagged `vX.Y.Z` makes
   `release-published.yml` dispatch `publish.yml` on `master` (the tag must be on `master`, or it
-  fails): build, test, `npm version`, a signed `chore(release): … [skip ci]` commit, and
-  `npm publish --provenance --access public`.
+  fails): build, test, `npm version`, a signed `chore(release): … [skip ci]` commit, the tag moved onto that commit
+  (so `package.json` at the tag has the tag's version), and `npm publish --provenance --access public`.

@@ -77,7 +77,7 @@ jobs:
       - name: Update package.json version
         run: |
           echo "Updating package.json to version $VERSION"
-          npm version "$VERSION" --no-git-tag-version
+          npm version "$VERSION" --no-git-tag-version --allow-same-version
 
       - name: Get Open Source Release Bot token
         id: app-token
@@ -88,12 +88,32 @@ jobs:
             contents: write
 
       - name: Commit version update
+        id: commit
         uses: apify/actions/signed-commit@80ebbbcc97ebc7387196b95bdf552529ada20033 # v1.14.0
         with:
           message: "chore(release): set version to ${{ env.VERSION }} [skip ci]"
           add: 'package.json package-lock.json'
           github-token: ${{ steps.app-token.outputs.token }}
           branch: ${{ inputs.target-branch }}
+
+      # The release created the tag on the commit before the bump, where package.json still has the
+      # previous version. Skipped on a re-run, when the tag already has the bump and nothing is committed.
+      - name: Move the release tag to the version bump commit
+        if: steps.commit.outputs.committed == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          TAG: ${{ inputs.tag }}
+          BUMP_SHA: ${{ steps.commit.outputs.commit_long_sha }}
+        run: |
+          set -euo pipefail
+          tagged=$(git rev-parse "refs/tags/${TAG}^{commit}")
+          parent=$(git rev-parse "${BUMP_SHA}^")
+          # If master moved on after the tag, the bump commit also holds changes that were not released.
+          if [[ "$parent" != "$tagged" ]]; then
+            echo "::warning::${TAG} stays on ${tagged}: the version bump ${BUMP_SHA} is not its direct child"
+            exit 0
+          fi
+          gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/${TAG}" -f sha="$BUMP_SHA" -F force=true --jq .object.sha
 
       - name: Publish to npm
         run: |
