@@ -1,0 +1,44 @@
+{
+	"name": "Search jobs workflow",
+	"nodes": [
+		{
+			"parameters": {
+				"authentication": "apifyApi",
+				"resource": "Indeed",
+				"operation": "Search jobs",
+				"position": "web developer",
+				"location": "San Francisco",
+				"country": "US",
+				"maxJobs": 20,
+				"options": {}
+			},
+			"id": "7b2d4c1e-5a3f-4e8b-8c61-2f9d0a7e4b52",
+			"name": "Search jobs",
+			"type": "n8n-nodes-apify.apify",
+			"typeVersion": 2.1,
+			"position": [
+				1460,
+				520
+			],
+			"credentials": {
+				"apifyApi": {
+					"id": "dJAynKkN2pRqy3Ko",
+					"name": "Apify account"
+				}
+			}
+		}
+	],
+	"pinData": {},
+	"connections": {},
+	"active": false,
+	"settings": {
+		"executionOrder": "v1"
+	},
+	"versionId": "9c4e1a7d-3b5f-4d2a-8e60-1a7b3c5d9f42",
+	"meta": {
+		"templateCredsSetupCompleted": true,
+		"instanceId": "3f65ba173ae28613be507e94c0a98de4375527c55e31b7fc173a4edee4e2ded3"
+	},
+	"id": "IndeedSearchJobs01",
+	"tags": []
+}

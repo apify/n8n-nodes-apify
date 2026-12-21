@@ -1,0 +1,39 @@
+{
+	"name": "Search ad library workflow",
+	"nodes": [
+		{
+			"parameters": {
+				"authentication": "apifyApi",
+				"resource": "Facebook",
+				"operation": "Search ad library",
+				"adUrls": "https://www.facebook.com/SHEINOFFICIAL\nhttps://www.facebook.com/nike",
+				"maxAds": 20,
+				"options": {}
+			},
+			"id": "6b2e8d73-9f40-4b2c-83d5-5f3d8e4bab33",
+			"name": "Search ad library",
+			"type": "n8n-nodes-apify.apify",
+			"typeVersion": 2.1,
+			"position": [1460, 520],
+			"credentials": {
+				"apifyApi": {
+					"id": "dJAynKkN2pRqy3Ko",
+					"name": "Apify account"
+				}
+			}
+		}
+	],
+	"pinData": {},
+	"connections": {},
+	"active": false,
+	"settings": {
+		"executionOrder": "v1"
+	},
+	"versionId": "6a1e3f0b-2c4d-4b8e-9f71-5d0a2c9e7b31",
+	"meta": {
+		"templateCredsSetupCompleted": true,
+		"instanceId": "3f65ba173ae28613be507e94c0a98de4375527c55e31b7fc173a4edee4e2ded3"
+	},
+	"id": "Fb1SearchAdLibrary01",
+	"tags": []
+}

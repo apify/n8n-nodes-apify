@@ -92,8 +92,10 @@ Every level of `nodes/Apify/resources/` repeats the same shape:
   (exports `name`, `option`, `properties`), `hooks.ts` (a transform point, mostly identity).
 - **Resource folder** (`actors/`) — `index.ts` builds the Operation select from each operation's
   `option`; `router.ts` switches on `resource`/`operation` and calls the handler.
-- **Top level** — `resources/index.ts` builds the Resource select over the five resources
-  (`Actors`, `Actor tasks`, `Actor runs`, `Datasets`, `Key-Value Stores`) and merges all methods.
+- **Top level** — `resources/index.ts` builds the Resource select over the resources
+  (`Actors`, `Actor tasks`, `Actor runs`, `Datasets`, `Facebook`, `Google Maps`, `Google Search`,
+  `Indeed`, `Instagram`, `Key-Value Stores`, `TikTok`, `Websites`, `YouTube`) and merges all
+  methods.
 
 Resource and operation values are the human-readable strings (`'Actors'`, `'Run actor'`), used
 verbatim in `displayOptions.show` and the router switches. Import the exported `name` constants
