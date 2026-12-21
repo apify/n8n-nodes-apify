@@ -9,6 +9,7 @@ import * as actorRuns from './actor-runs';
 import * as datasets from './datasets';
 import * as googleMaps from './google-maps';
 import * as keyValueStores from './key-value-stores';
+import * as websites from './websites';
 
 const authenticationProperties: INodeProperties[] = [];
 
@@ -44,6 +45,11 @@ const resourceSelect: INodeProperties[] = [
 				name: 'Key-Value Store',
 				value: 'Key-Value Stores',
 			},
+			{
+				// n8n's lint requires a singular name; the value stays 'Websites'
+				name: 'Website',
+				value: 'Websites',
+			},
 		],
 		default: 'Actors',
 	},
@@ -58,6 +64,7 @@ const rawProperties: INodeProperties[] = [
 	...datasets.properties,
 	...googleMaps.properties,
 	...keyValueStores.properties,
+	...websites.properties,
 ];
 
 const { properties, methods: selfMethods } = runHooks(rawProperties);
@@ -70,6 +77,7 @@ const methods = aggregateNodeMethods([
 	datasets.methods,
 	googleMaps.methods,
 	keyValueStores.methods,
+	websites.methods,
 ]);
 
 export { properties, methods };
