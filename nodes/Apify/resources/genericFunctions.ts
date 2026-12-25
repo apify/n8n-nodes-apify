@@ -462,9 +462,12 @@ export function generateIdempotencyKey(
 	resource: string,
 	actorOrTaskId: string,
 	eventTypes: string[],
+	webhookUrl: string,
 ): string {
 	const sortedEventTypes = [...eventTypes].sort();
-	const raw = `${resource}:${actorOrTaskId}:${sortedEventTypes.join(',')}`;
+	// Apify returns the existing webhook for a known key, so without the URL a second workflow
+	// watching the same Actor or task would get the first one's webhook.
+	const raw = `${resource}:${actorOrTaskId}:${sortedEventTypes.join(',')}:${webhookUrl}`;
 	return Buffer.from(raw).toString('base64');
 }
 
