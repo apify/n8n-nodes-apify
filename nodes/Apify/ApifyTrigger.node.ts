@@ -193,6 +193,7 @@ export class ApifyTrigger implements INodeType {
 					resource,
 					actorOrTaskId,
 					selectedEventTypes,
+					webhookUrl,
 				);
 				const eventTypes = normalizeEventTypes.call(this, selectedEventTypes);
 
