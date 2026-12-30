@@ -81,14 +81,14 @@ jobs:
 
       - name: Get Open Source Release Bot token
         id: app-token
-        uses: apify/actions/get-github-app-token@0059be7a60b9e5ca3d2745e7cb21edfc030d7f3b # v1.17.0
+        uses: apify/actions/get-github-app-token@3192e818574a9ae8fda096a986d44f22da78a17b # v1.18.0
         with:
           app: apify-open-source-release-bot
           permissions: |
             contents: write
 
       - name: Commit version update
-        uses: apify/actions/signed-commit@0059be7a60b9e5ca3d2745e7cb21edfc030d7f3b # v1.17.0
+        uses: apify/actions/signed-commit@3192e818574a9ae8fda096a986d44f22da78a17b # v1.18.0
         with:
           message: "chore(release): set version to ${{ env.VERSION }} [skip ci]"
           add: 'package.json package-lock.json'
